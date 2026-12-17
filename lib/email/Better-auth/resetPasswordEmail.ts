@@ -1,5 +1,12 @@
 import { User } from "better-auth";
 import { sendEmail } from "../sendEmail";
+import {
+  EMAIL_BRAND,
+  escapeHtml,
+  renderEmailButton,
+  renderEmailLayout,
+  renderFallbackLink,
+} from "../emailLayout";
 
 export const resetPasswordEmail = async ({
   user,
@@ -8,22 +15,31 @@ export const resetPasswordEmail = async ({
   user: User;
   url: string;
 }) => {
+  const safeName = escapeHtml(user.name || "there");
+
   await sendEmail({
     to: user.email,
     subject: "Reset your password",
-    html: `
-    <div style="font-family: Arial, sans-serif; font-size: 16px; color: #333; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eaeaea; border-radius: 8px; background-color: #f9f9f9;">
-      <h2 style="color: #333;">Reset Your Password</h2>
-      <p>Hello ${user.name || "there"},</p>
-      <p>We received a request to reset your password. Click the button below to set a new password:</p>
-      <p style="text-align: center; margin: 30px 0;">
-        <a href="${url}" style="background-color: #007bff; color: #fff; padding: 12px 24px; text-decoration: none; border-radius: 5px; display: inline-block;">
-          Reset Password
-        </a>
-      </p>
-      <p>If you did not request a password reset, please ignore this email.</p>
-      <p>Thanks,<br/>Wad</p>
-    </div>
-  `,
+    html: renderEmailLayout({
+      eyebrow: "Account Security",
+      title: "Reset Your Password",
+      subtitle: "Use the secure link below to set a new password.",
+      bodyHtml: `
+        <p style="margin: 0 0 14px 0; font-size: 16px; font-weight: 600; color: ${EMAIL_BRAND.navy950};">
+          Hello ${safeName},
+        </p>
+        <p style="margin: 0 0 18px 0;">
+          We received a request to reset the password for your KS Global Services account. Click the button below to choose a new password.
+        </p>
+        ${renderEmailButton({
+          href: url,
+          label: "Reset Password",
+          variant: "primary",
+        })}
+        ${renderFallbackLink(url)}
+      `,
+      footerNote:
+        "If you did not request a password reset, you can safely ignore this email.",
+    }),
   });
 };

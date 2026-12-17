@@ -1,9 +1,29 @@
+import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
+import { auth } from "@/lib/auth/auth";
 import { FORMS_MAP } from "@/lib/form-category";
-import { notFound } from "next/navigation";
 
 interface PageProps {
   params: Promise<{ category: string }>;
   searchParams: Promise<{ form?: string }>;
+}
+
+export async function generateMetadata({
+  params,
+}: PageProps): Promise<Metadata> {
+  const resolvedParams = await params;
+  const categorySlug = resolvedParams.category.toLowerCase();
+  const formData = Object.hasOwn(FORMS_MAP, categorySlug)
+    ? FORMS_MAP[categorySlug]
+    : undefined;
+
+  return {
+    title: formData
+      ? `${formData.title} | KS Global Services`
+      : "Form | KS Global Services",
+    robots: { index: false, follow: false },
+  };
 }
 
 export default async function FormCategoryPage({
@@ -14,13 +34,26 @@ export default async function FormCategoryPage({
   const resolvedSearchParams = await searchParams;
 
   const categorySlug = resolvedParams.category.toLowerCase();
-  const formData = FORMS_MAP[categorySlug];
+  const formData = Object.hasOwn(FORMS_MAP, categorySlug)
+    ? FORMS_MAP[categorySlug]
+    : undefined;
 
   if (!formData) {
     notFound();
   }
 
-  // Determine which JotForm ID to use
+  const session = await auth.api.getSession({
+    headers: await headers(),
+  });
+  if (!session?.user) {
+    const formQuery = resolvedSearchParams.form
+      ? `?form=${encodeURIComponent(resolvedSearchParams.form)}`
+      : "";
+    redirect(
+      `/auth/sign-in?callbackUrl=${encodeURIComponent(`/forms/${categorySlug}${formQuery}`)}`,
+    );
+  }
+
   let activeJotformId: string | undefined;
   let activeTitle: string = formData.title;
 
@@ -30,18 +63,15 @@ export default async function FormCategoryPage({
   if (hasSubForms) {
     const formKey = resolvedSearchParams.form;
 
-    // If a specific form key is provided in the URL (e.g., ?form=form-i-90)
-    if (formKey && formData.subForms?.[formKey]) {
-      activeJotformId = formData.subForms[formKey].jotformId;
-      activeTitle = formData.subForms[formKey].title;
+    if (formKey && Object.hasOwn(formData.subForms!, formKey)) {
+      activeJotformId = formData.subForms![formKey].jotformId;
+      activeTitle = formData.subForms![formKey].title;
     } else {
-      // Default to the first sub-form if no query param is provided
       const firstKey = Object.keys(formData.subForms!);
       activeJotformId = formData.subForms![firstKey[0]].jotformId;
       activeTitle = formData.subForms![firstKey[0]].title;
     }
   } else {
-    // Standard category with a single form
     activeJotformId = formData.jotformId;
   }
 
@@ -68,7 +98,7 @@ export default async function FormCategoryPage({
             minHeight: "800px",
             border: "none",
           }}
-          allow="geolocation; microphone; camera; clipboard-read; clipboard-write"
+          allow="clipboard-read; clipboard-write"
           allowFullScreen
         />
       </div>

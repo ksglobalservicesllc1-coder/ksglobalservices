@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { getAdmins } from "@/app/actions/public/adminAction";
 import { deleteAdmin } from "@/app/actions/manageAdminsAction";
+import { toast } from "sonner";
 import {
   Table,
   TableBody,
@@ -47,7 +48,7 @@ export default function DisplayAdmin() {
       } else {
         setError(result.error || "Failed to load admins.");
       }
-    } catch (err) {
+    } catch {
       setError("An unexpected error occurred.");
     } finally {
       setLoading(false);
@@ -64,7 +65,12 @@ export default function DisplayAdmin() {
       const result = await deleteAdmin(userId);
       if (result.success) {
         setAdmins((prev) => prev.filter((admin) => admin._id !== userId));
+        toast.success("Administrator removed.");
+      } else {
+        toast.error(result.error || "Failed to remove administrator.");
       }
+    } catch {
+      toast.error("Failed to remove administrator.");
     } finally {
       setDeletingId(null);
     }
@@ -90,107 +96,117 @@ export default function DisplayAdmin() {
         </span>
       </div>
 
-      <Table>
-        <TableHeader className="bg-slate-50/30">
-          <TableRow>
-            <TableHead className="pl-6 py-4 font-semibold text-slate-900">
-              Member
-            </TableHead>
-            <TableHead className="hidden md:table-cell font-semibold text-slate-900">
-              ID Reference
-            </TableHead>
-            <TableHead className="text-right pr-6 font-semibold text-slate-900">
-              Manage
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {admins.map((admin) => (
-            <TableRow
-              key={admin._id}
-              className="group hover:bg-slate-50/50 transition-colors"
-            >
-              <TableCell className="pl-6 py-4">
-                <div className="flex items-center gap-4">
-                  <Avatar className="h-10 w-10 border shadow-sm group-hover:scale-105 transition-transform">
-                    <AvatarImage
-                      className="object-cover object-top"
-                      src={admin.image}
-                      alt={admin.name}
-                    />
-                    <AvatarFallback className="bg-slate-200 text-slate-600 font-bold">
-                      {admin.name.substring(0, 2).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="flex flex-col">
-                    <span className="font-bold text-slate-800">
-                      {admin.name}
-                    </span>
-                  </div>
-                </div>
-              </TableCell>
-              <TableCell className="hidden md:table-cell">
-                <code className="text-[10px] bg-slate-100 px-2 py-1 rounded text-slate-500 uppercase">
-                  {admin._id.slice(-8)}
-                </code>
-              </TableCell>
-              <TableCell className="text-right pr-6">
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="text-slate-400 hover:text-red-600 hover:bg-red-50 transition-all rounded-full cursor-pointer"
-                      disabled={deletingId === admin._id}
-                    >
-                      {deletingId === admin._id ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Trash2 className="h-4 w-4" />
-                      )}
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent className="rounded-2xl">
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Revoke Access?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        This will permanently remove{" "}
-                        <span className="font-bold text-slate-900">
-                          {admin.name}
-                        </span>
-                        . They will immediately lose all administrative
-                        capabilities.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter className="gap-2 sm:gap-0 md:gap-2">
-                      <AlertDialogCancel className="rounded-xl cursor-pointer">
-                        Keep Member
-                      </AlertDialogCancel>
-                      <AlertDialogAction
-                        onClick={() => handleDelete(admin._id)}
-                        className="bg-red-600 hover:bg-red-700 rounded-xl cursor-pointer"
-                      >
-                        Revoke Access
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-
-      {admins.length === 0 && (
-        <div className="p-20 text-center">
-          <div className="inline-flex p-4 bg-slate-100 rounded-full mb-4">
-            <Users className="w-8 h-8 text-slate-300" />
+      {error ? (
+        <div className="p-8 text-center text-sm text-destructive">{error}</div>
+      ) : (
+        <>
+          <div className="w-full overflow-x-auto">
+            <Table>
+              <TableHeader className="bg-slate-50/30">
+                <TableRow>
+                  <TableHead className="pl-6 py-4 font-semibold text-slate-900">
+                    Member
+                  </TableHead>
+                  <TableHead className="hidden md:table-cell font-semibold text-slate-900">
+                    ID Reference
+                  </TableHead>
+                  <TableHead className="text-right pr-6 font-semibold text-slate-900">
+                    Manage
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {admins.map((admin) => (
+                  <TableRow
+                    key={admin._id}
+                    className="group hover:bg-slate-50/50 transition-colors"
+                  >
+                    <TableCell className="pl-6 py-4">
+                      <div className="flex items-center gap-4 min-w-0">
+                        <Avatar className="h-10 w-10 shrink-0 border shadow-sm group-hover:scale-105 transition-transform">
+                          <AvatarImage
+                            className="object-cover object-top"
+                            src={admin.image}
+                            alt={admin.name}
+                          />
+                          <AvatarFallback className="bg-slate-200 text-slate-600 font-bold">
+                            {admin.name.substring(0, 2).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex flex-col min-w-0">
+                          <span className="font-bold text-slate-800 truncate">
+                            {admin.name}
+                          </span>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">
+                      <code className="text-[10px] bg-slate-100 px-2 py-1 rounded text-slate-500 uppercase">
+                        {admin._id.slice(-8)}
+                      </code>
+                    </TableCell>
+                    <TableCell className="text-right pr-6">
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-slate-400 hover:text-red-600 hover:bg-red-50 transition-all rounded-full cursor-pointer"
+                            disabled={deletingId === admin._id}
+                          >
+                            {deletingId === admin._id ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-4 w-4" />
+                            )}
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent className="rounded-2xl">
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Revoke Access?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              This will permanently remove{" "}
+                              <span className="font-bold text-slate-900">
+                                {admin.name}
+                              </span>
+                              . They will immediately lose all administrative
+                              capabilities.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter className="gap-2 sm:gap-0 md:gap-2">
+                            <AlertDialogCancel className="rounded-xl cursor-pointer">
+                              Keep Member
+                            </AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => handleDelete(admin._id)}
+                              className="bg-red-600 hover:bg-red-700 rounded-xl cursor-pointer"
+                            >
+                              Revoke Access
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </div>
-          <p className="text-slate-500 font-medium">No administrators found.</p>
-          <p className="text-sm text-slate-400">
-            Switch to the 'Add Member' tab to get started.
-          </p>
-        </div>
+
+          {admins.length === 0 && (
+            <div className="p-20 text-center">
+              <div className="inline-flex p-4 bg-slate-100 rounded-full mb-4">
+                <Users className="w-8 h-8 text-slate-300" />
+              </div>
+              <p className="text-slate-500 font-medium">
+                No administrators found.
+              </p>
+              <p className="text-sm text-slate-400">
+                Switch to the &apos;Add Member&apos; tab to get started.
+              </p>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

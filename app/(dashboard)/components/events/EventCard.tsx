@@ -63,9 +63,9 @@ export function EventCard({ event, onDelete, isDeleting }: EventCardProps) {
       className={`${event.isActive ? "hover:shadow-md transition-shadow" : "opacity-60"}`}
     >
       <CardHeader className="pb-3">
-        <div className="flex justify-between items-start">
-          <div className="space-y-1">
-            <CardTitle className="text-xl">{event.name}</CardTitle>
+        <div className="flex justify-between items-start gap-3">
+          <div className="space-y-1 min-w-0">
+            <CardTitle className="text-xl break-words">{event.name}</CardTitle>
             {event.description && (
               <p className="text-sm text-muted-foreground line-clamp-2">
                 {event.description}
@@ -73,7 +73,7 @@ export function EventCard({ event, onDelete, isDeleting }: EventCardProps) {
             )}
           </div>
           <Badge
-            className={event.isActive ? "bg-green-600/70" : "bg-gray-600/70"}
+            className={`shrink-0 ${event.isActive ? "bg-green-600/70" : "bg-gray-600/70"}`}
           >
             {event.isActive ? "Active" : "Inactive"}
           </Badge>
@@ -138,7 +138,7 @@ export function EventCard({ event, onDelete, isDeleting }: EventCardProps) {
               <AlertDialogTitle>Are you sure?</AlertDialogTitle>
               <AlertDialogDescription>
                 This action cannot be undone. This will permanently delete the
-                service "{event.name}".
+                service &quot;{event.name}&quot;.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

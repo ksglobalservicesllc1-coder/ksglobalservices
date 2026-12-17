@@ -1,12 +1,20 @@
 "use server";
 
 import connectDB from "@/lib/db";
-import client from "@/lib/db-client";
+import { getAuthDb } from "@/lib/db-client";
+import { EVENTS_CATEGORIES } from "@/lib/constants/event-categories";
 import { Event } from "@/lib/models/Event";
 import { ObjectId } from "mongodb";
 
 export default async function fetchAdminsByEventCategory(category: string) {
   try {
+    if (
+      typeof category !== "string" ||
+      !(EVENTS_CATEGORIES as readonly string[]).includes(category)
+    ) {
+      return [];
+    }
+
     await connectDB();
 
     const events = await Event.find({
@@ -18,15 +26,12 @@ export default async function fetchAdminsByEventCategory(category: string) {
 
     if (!events.length) return [];
 
-    // 2. Collect unique admin IDs from the events
     const adminIds = Array.from(
       new Set(events.map((e) => e.adminId.toString())),
     ).map((id) => new ObjectId(id));
 
-    // 3. Connect to the auth database to fetch user details
-    const db = client.db("auth_db");
+    const db = getAuthDb();
 
-    // 4. Fetch the admin details (Filtering by role here)
     const admins = await db
       .collection("user")
       .find(
@@ -35,12 +40,11 @@ export default async function fetchAdminsByEventCategory(category: string) {
           role: { $in: ["admin", "super-admin"] },
         },
         {
-          projection: { name: 1, email: 1, image: 1 },
+          projection: { name: 1, image: 1 },
         },
       )
       .toArray();
 
-    // 5. Convert to plain objects for Next.js (POJOs)
     return JSON.parse(JSON.stringify(admins));
   } catch (error) {
     console.error(

@@ -33,7 +33,7 @@ export const createEvent = async (data: EventFormData) => {
     ...parsed,
   });
 
-  revalidatePath("/dashboard/events");
+  revalidatePath("/admin/events");
   return JSON.parse(JSON.stringify(event));
 };
 
@@ -90,7 +90,7 @@ export const updateEvent = async (
 
   if (!updated) throw new Error("Event not found or unauthorized");
 
-  revalidatePath("/dashboard/events");
+  revalidatePath("/admin/events");
   return JSON.parse(JSON.stringify(updated));
 };
 
@@ -104,51 +104,6 @@ export const deleteEvent = async (eventId: unknown) => {
 
   if (!deleted) throw new Error("Event not found or unauthorized");
 
-  revalidatePath("/dashboard/events");
+  revalidatePath("/admin/events");
   return { success: true };
 };
-
-// Get admins by event name
-export async function getAdminsByEventName(eventName: string) {
-  await connectDB();
-
-  try {
-    const admins = await Event.aggregate([
-      {
-        $match: {
-          name: eventName.toLowerCase(),
-        },
-      },
-
-      {
-        $group: {
-          _id: "$adminId",
-        },
-      },
-
-      {
-        $lookup: {
-          from: "admins",
-          localField: "_id",
-          foreignField: "_id",
-          as: "admin",
-        },
-      },
-
-      { $unwind: "$admin" },
-
-      {
-        $project: {
-          _id: "$admin._id",
-          name: "$admin.name",
-          email: "$admin.email",
-        },
-      },
-    ]);
-
-    return { success: true, data: admins };
-  } catch (error) {
-    console.error(error);
-    return { success: false, error: "Failed to fetch admins" }
-  }
-}

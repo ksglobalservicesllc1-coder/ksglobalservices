@@ -1,5 +1,6 @@
 import { fetchBookingByUserIdAction } from "@/app/actions/fetchBookingByUserId";
 import { fetchBookingByAdminIdAction } from "@/app/actions/fetchBookingByAdminId";
+import { getAdminTimezoneById } from "@/app/actions/timezoneAction";
 import { verifyUser } from "@/lib/auth/check-auth";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
@@ -13,29 +14,51 @@ import {
   ShieldCheck,
   LayoutDashboard,
   ArrowRight,
-  MoreHorizontal,
 } from "lucide-react";
+import {
+  FormattedDate,
+  FormattedTimeRange,
+} from "@/components/FormattedBookingDateTime";
+
+interface DashboardBookingItem {
+  _id: string;
+  startTime: string;
+  endTime: string;
+  consultationType: "phone" | "video";
+  phoneNumber?: string;
+  zoomStartUrl?: string;
+  zoomJoinUrl?: string;
+  user?: { name?: string } | null;
+  adminId?: { name?: string } | null;
+  event?: { name?: string } | null;
+  eventId?: { name?: string } | null;
+}
 
 export default async function HomeDashboard() {
   const user = await verifyUser();
   const isAdmin = user.role === "admin" || user.role === "super-admin";
 
-  let displayBookings = [];
+  let displayBookings: DashboardBookingItem[] = [];
   let totalPastCount = 0;
   let adminUpcomingCount = 0;
+  let adminTimezone: string | undefined;
 
   if (isAdmin) {
-    const { upcoming, totalPast } = await fetchBookingByAdminIdAction(1, 3);
-    displayBookings = upcoming.slice(0, 3);
-    adminUpcomingCount = upcoming.length;
-    totalPastCount = totalPast;
+    const [adminBookings, resolvedTz] = await Promise.all([
+      fetchBookingByAdminIdAction(1, 3),
+      getAdminTimezoneById(user.id),
+    ]);
+    displayBookings = adminBookings.upcoming.slice(0, 3);
+    adminUpcomingCount = adminBookings.totalUpcoming;
+    totalPastCount = adminBookings.totalPast;
+    adminTimezone = resolvedTz;
   } else {
     const userBookings = await fetchBookingByUserIdAction();
-    displayBookings = userBookings.slice(0, 3);
+    displayBookings = userBookings.upcoming.slice(0, 3);
   }
 
   return (
-    <div className="p-4 md:p-10 max-w-7xl mx-auto space-y-10 bg-white min-h-screen">
+    <div className="p-4 md:p-10 max-w-7xl mx-auto space-y-10 bg-white min-h-screen w-full">
       {/* Header Section */}
       <div className="flex flex-col md:flex-row md:items-end justify-between border-b border-slate-100 pb-8 gap-6">
         <div>
@@ -51,7 +74,7 @@ export default async function HomeDashboard() {
 
         <Link
           href={isAdmin ? "/admin/bookings" : "/client/bookings"}
-          className="group flex w-fit items-center gap-3 bg-blue-700 hover:bg-blue-700 text-white px-6 py-3 rounded-2xl font-bold transition-all shadow-xl shadow-slate-200"
+          className="group flex w-fit items-center gap-3 bg-blue-700 hover:bg-blue-800 text-white px-6 py-3 rounded-2xl font-bold transition-all shadow-xl shadow-slate-200"
         >
           View Full Schedule
           <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
@@ -100,11 +123,12 @@ export default async function HomeDashboard() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-300">
-                  {displayBookings.map((booking: any) => (
+                  {displayBookings.map((booking) => (
                     <BookingRow
                       key={booking._id}
                       booking={booking}
                       isAdmin={isAdmin}
+                      timeZone={adminTimezone}
                     />
                   ))}
                 </tbody>
@@ -145,20 +169,20 @@ export default async function HomeDashboard() {
   );
 }
 
-function BookingRow({ booking, isAdmin }: { booking: any; isAdmin: boolean }) {
-  const start = new Date(booking.startTime);
-  const end = new Date(booking.endTime);
-
-  const dateStr = start.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-  const timeStr = `${start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
-
+function BookingRow({
+  booking,
+  isAdmin,
+  timeZone,
+}: {
+  booking: DashboardBookingItem;
+  isAdmin: boolean;
+  timeZone?: string;
+}) {
   const displayName = isAdmin
     ? booking.user?.name || "Private Client"
     : booking.adminId?.name || "Consultant";
+
+  const actionUrl = isAdmin ? booking.zoomStartUrl : booking.zoomJoinUrl;
 
   return (
     <tr className="group flex flex-col md:table-row hover:bg-slate-50/50 transition-colors">
@@ -184,7 +208,7 @@ function BookingRow({ booking, isAdmin }: { booking: any; isAdmin: boolean }) {
         <div className="flex items-center gap-2 text-slate-600">
           <Briefcase className="h-3.5 w-3.5" />
           <span className="text-sm font-medium truncate max-w-[150px]">
-            {booking.eventId?.name || "Consultation"}
+            {booking.event?.name || booking.eventId?.name || "Consultation"}
           </span>
         </div>
       </td>
@@ -192,8 +216,16 @@ function BookingRow({ booking, isAdmin }: { booking: any; isAdmin: boolean }) {
       {/* Schedule */}
       <td className="px-6 py-4">
         <div className="flex flex-col">
-          <span className="text-sm font-bold text-slate-800">{dateStr}</span>
-          <span className="text-xs text-slate-500 font-medium">{timeStr}</span>
+          <FormattedDate
+            value={booking.startTime}
+            timeZone={timeZone}
+            className="text-sm font-bold text-slate-800"
+          />
+          <FormattedTimeRange
+            startTime={booking.startTime}
+            timeZone={timeZone}
+            className="text-xs text-slate-500 font-medium"
+          />
         </div>
       </td>
 
@@ -219,14 +251,18 @@ function BookingRow({ booking, isAdmin }: { booking: any; isAdmin: boolean }) {
       {/* Action */}
       <td className="px-6 py-4 text-right">
         {booking.consultationType === "video" ? (
-          <a
-            href={isAdmin ? booking.zoomStartUrl : booking.zoomJoinUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all"
-          >
-            Join <ExternalLink className="h-3 w-3" />
-          </a>
+          actionUrl ? (
+            <a
+              href={actionUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all"
+            >
+              Join <ExternalLink className="h-3 w-3" />
+            </a>
+          ) : (
+            <span className="text-xs font-medium text-slate-400">Pending</span>
+          )
         ) : (
           <span className="text-sm font-bold text-slate-900">
             {booking.phoneNumber || "N/A"}

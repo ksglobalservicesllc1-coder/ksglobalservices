@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Mail } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 
 export default function VerifyEmail() {
   const router = useRouter();
@@ -26,14 +27,15 @@ export default function VerifyEmail() {
     // Read stored cooldown
     const storedEnd = sessionStorage.getItem("resend_cooldown_end");
     if (storedEnd) {
-      const remaining = Math.ceil((parseInt(storedEnd) - Date.now()) / 1000);
-      if (remaining > 0) setCooldown(remaining);
+      const parsedEnd = parseInt(storedEnd, 10);
+      const remaining = Math.ceil((parsedEnd - Date.now()) / 1000);
+      if (Number.isFinite(remaining) && remaining > 0) setCooldown(remaining);
     }
   }, [router]);
 
   // Cooldown timer
   useEffect(() => {
-    if (cooldown === 0) return;
+    if (cooldown <= 0) return;
     const timer = setInterval(() => setCooldown((prev) => prev - 1), 1000);
     return () => clearInterval(timer);
   }, [cooldown]);
@@ -63,6 +65,7 @@ export default function VerifyEmail() {
       sessionStorage.setItem("resend_cooldown_end", cooldownEnd.toString());
     } catch (error) {
       console.error("Failed to resend", error);
+      toast.error("Failed to resend verification email. Please try again.");
     } finally {
       setLoading(false);
     }

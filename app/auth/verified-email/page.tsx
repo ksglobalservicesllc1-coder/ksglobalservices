@@ -1,9 +1,19 @@
 "use client";
 
+import { Suspense } from "react";
 import { CheckCircle } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { getSafeCallbackUrl } from "@/lib/auth/safe-callback";
 
-export default function VerifiedEmail() {
+function VerifiedEmailContent() {
+  const searchParams = useSearchParams();
+  const callbackUrl = getSafeCallbackUrl(searchParams.get("callbackUrl"));
+  const hasCustomCallback = Boolean(searchParams.get("callbackUrl"));
+  const signInHref = hasCustomCallback
+    ? `/auth/sign-in?callbackUrl=${encodeURIComponent(callbackUrl)}`
+    : "/auth/sign-in";
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
       <div className="w-full max-w-md rounded-xl bg-white p-8 shadow text-center">
@@ -25,12 +35,20 @@ export default function VerifiedEmail() {
 
         {/* Login Button */}
         <Link
-          href="/auth/sign-in"
+          href={signInHref}
           className="mt-6 inline-block w-full rounded-md bg-green-600 py-2 text-white text-sm font-medium hover:bg-green-700"
         >
           Go to Login
         </Link>
       </div>
     </div>
+  );
+}
+
+export default function VerifiedEmail() {
+  return (
+    <Suspense fallback={null}>
+      <VerifiedEmailContent />
+    </Suspense>
   );
 }

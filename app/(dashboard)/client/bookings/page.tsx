@@ -1,43 +1,44 @@
 export const dynamic = "force-dynamic";
 
-import { fetchBookingByUserIdAction } from "@/app/actions/fetchBookingByUserId";
+import {
+  fetchBookingByUserIdAction,
+  ClientBookingItem,
+} from "@/app/actions/fetchBookingByUserId";
 import { cn } from "@/lib/utils";
 import {
   Calendar,
   Clock,
   History,
-  Timer,
   ShieldCheck,
-  CreditCard,
   Mail,
   User,
-  ArrowRight,
   Briefcase,
   Video,
   Phone,
   ExternalLink,
 } from "lucide-react";
+import {
+  FormattedDate,
+  FormattedTimeRange,
+} from "@/components/FormattedBookingDateTime";
+import { Pagination } from "@/components/ui/pagination";
 
-export default async function Bookings() {
-  const bookings = await fetchBookingByUserIdAction();
-  const now = new Date();
-
-  const upcomingBookings = bookings
-    .filter((b: any) => new Date(b.startTime) >= now)
-    .sort(
-      (a: any, b: any) =>
-        new Date(a.startTime).getTime() - new Date(b.startTime).getTime(),
-    );
-
-  const pastBookings = bookings
-    .filter((b: any) => new Date(b.startTime) < now)
-    .sort(
-      (a: any, b: any) =>
-        new Date(b.startTime).getTime() - new Date(a.startTime).getTime(),
-    );
+export default async function Bookings({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string; limit?: string }>;
+}) {
+  const params = await searchParams;
+  const result = await fetchBookingByUserIdAction(
+    params.page,
+    params.limit ?? 6,
+  );
+  const upcomingBookings = result.upcoming;
+  const pastBookings = result.past;
+  const { page, limit, totalPages, totalItems } = result.pastPagination;
 
   return (
-    <div className="p-4 md:p-10 max-w-7xl mx-auto space-y-12 bg-white min-h-screen">
+    <div className="p-4 md:p-10 max-w-7xl mx-auto space-y-12 bg-white min-h-screen w-full">
       <div className="border-b border-slate-100 pb-8">
         <h1 className="text-4xl font-black text-slate-900 tracking-tight">
           My Bookings
@@ -60,7 +61,7 @@ export default async function Bookings() {
           <EmptyState message="No scheduled sessions." />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {upcomingBookings.map((booking: any) => (
+            {upcomingBookings.map((booking) => (
               <BookingCard key={booking._id} booking={booking} isPast={false} />
             ))}
           </div>
@@ -69,18 +70,29 @@ export default async function Bookings() {
 
       {/* History Section */}
       <section className="pt-6">
-        <div className="flex items-center gap-2 mb-8 text-slate-400">
-          <History className="h-5 w-5" />
-          <h2 className="text-xl font-bold tracking-tight uppercase">
-            Past History
-          </h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+          <div className="flex items-center gap-2 text-slate-400">
+            <History className="h-5 w-5" />
+            <h2 className="text-xl font-bold tracking-tight uppercase">
+              Past History
+            </h2>
+          </div>
+
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            totalItems={totalItems}
+            limit={limit}
+            showItemCount={false}
+            className="w-auto py-0"
+          />
         </div>
 
         {pastBookings.length === 0 ? (
           <EmptyState message="No history found." />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 opacity-60 grayscale-[0.4] hover:grayscale-0 hover:opacity-100 transition-all duration-500">
-            {pastBookings.map((booking: any) => (
+            {pastBookings.map((booking) => (
               <BookingCard key={booking._id} booking={booking} isPast={true} />
             ))}
           </div>
@@ -90,17 +102,14 @@ export default async function Bookings() {
   );
 }
 
-function BookingCard({ booking, isPast }: { booking: any; isPast: boolean }) {
-  const start = new Date(booking.startTime);
-  const end = new Date(booking.endTime);
-
-  const dateStr = start.toLocaleDateString("en-US", {
-    weekday: "short",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-  const timeStr = `${start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} – ${end.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+function BookingCard({
+  booking,
+  isPast,
+}: {
+  booking: ClientBookingItem;
+  isPast: boolean;
+}) {
+  const price = booking.eventId?.price ?? 0;
 
   return (
     <div
@@ -116,7 +125,7 @@ function BookingCard({ booking, isPast }: { booking: any; isPast: boolean }) {
         <div className="flex items-center gap-4 min-w-0">
           <div
             className={cn(
-              "h-12 w-12 rounded-2xl flex items-center justify-center text-lg font-bold shadow-sm",
+              "h-12 w-12 shrink-0 rounded-2xl flex items-center justify-center text-lg font-bold shadow-sm",
               isPast ? "bg-slate-200 text-slate-500" : "bg-blue-900 text-white",
             )}
           >
@@ -128,7 +137,7 @@ function BookingCard({ booking, isPast }: { booking: any; isPast: boolean }) {
             </h3>
             <p className="text-sm text-blue-600 font-medium flex items-center gap-1.5 truncate">
               <Mail className="h-3.5 w-3.5 shrink-0" />
-              {booking.adminId?.email}
+              <span className="truncate">{booking.adminId?.email}</span>
             </p>
           </div>
         </div>
@@ -136,7 +145,7 @@ function BookingCard({ booking, isPast }: { booking: any; isPast: boolean }) {
         {/* Type Badge */}
         <div
           className={cn(
-            "p-2 rounded-xl border",
+            "p-2 rounded-xl border shrink-0",
             booking.consultationType === "video"
               ? "bg-blue-50 border-blue-100 text-blue-600"
               : "bg-indigo-50 border-indigo-100 text-indigo-600",
@@ -154,7 +163,7 @@ function BookingCard({ booking, isPast }: { booking: any; isPast: boolean }) {
       <div className="space-y-4 py-6 border-y border-slate-300">
         {/* Service Name Row */}
         <div className="flex items-start gap-3">
-          <div className="mt-1 p-2 bg-white rounded-lg border border-slate-100 shadow-sm">
+          <div className="mt-1 p-2 bg-white rounded-lg border border-slate-100 shadow-sm shrink-0">
             <Briefcase
               className={cn(
                 "h-4 w-4",
@@ -162,7 +171,7 @@ function BookingCard({ booking, isPast }: { booking: any; isPast: boolean }) {
               )}
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-0.5">
               Service
             </p>
@@ -174,7 +183,7 @@ function BookingCard({ booking, isPast }: { booking: any; isPast: boolean }) {
 
         {/* Date & Time Row */}
         <div className="flex items-start gap-3">
-          <div className="mt-1 p-2 bg-white rounded-lg border border-slate-100 shadow-sm">
+          <div className="mt-1 p-2 bg-white rounded-lg border border-slate-100 shadow-sm shrink-0">
             <Calendar
               className={cn(
                 "h-4 w-4",
@@ -182,20 +191,31 @@ function BookingCard({ booking, isPast }: { booking: any; isPast: boolean }) {
               )}
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-0.5">
               Scheduled On
             </p>
-            <p className="text-sm font-bold text-slate-800">{dateStr}</p>
+            <FormattedDate
+              value={booking.startTime}
+              options={{
+                weekday: "short",
+                month: "long",
+                day: "numeric",
+                year: "numeric",
+              }}
+              className="text-sm font-bold text-slate-800 block"
+            />
             <p className="text-xs font-semibold text-slate-500 flex items-center gap-1 mt-0.5">
-              <Clock className="h-3 w-3" /> {timeStr}{" "}
-              <span className="mx-1">•</span> <Timer className="h-3 w-3" />{" "}
-              {booking.eventId?.duration || 30}m
+              <Clock className="h-3 w-3 shrink-0" />
+              <FormattedTimeRange
+                startTime={booking.startTime}
+                endTime={booking.endTime}
+              />
             </p>
           </div>
         </div>
 
-        {/* Action Row - FETCHED LINKS DISPLAYED HERE */}
+        {/* Action Row */}
         {!isPast && (
           <div className="pt-2">
             {booking.consultationType === "video" && booking.zoomJoinUrl ? (
@@ -246,7 +266,7 @@ function BookingCard({ booking, isPast }: { booking: any; isPast: boolean }) {
               Paid
             </p>
             <p className="text-xl font-black text-slate-900">
-              ${booking.eventId?.price || 0}
+              {price === 0 ? "Free" : `$${price}`}
             </p>
           </div>
         </div>
@@ -261,7 +281,7 @@ function BookingCard({ booking, isPast }: { booking: any; isPast: boolean }) {
           {!isPast && <span className="h-1 w-1 bg-slate-300 rounded-full" />}
           {!isPast && (
             <span>
-              Booked {new Date(booking.createdAt).toLocaleDateString()}
+              Booked <FormattedDate value={booking.createdAt} />
             </span>
           )}
         </div>

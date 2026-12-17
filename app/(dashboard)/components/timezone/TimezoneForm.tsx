@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 
 import { timezoneSchema } from "@/lib/schemas/timezone.schema";
-import { TIMEZONES } from "@/lib/constants/time-zones";
+import { TIMEZONES, TIMEZONE_LABELS } from "@/lib/constants/time-zones";
 import {
   setAdminTimezone,
   getAdminTimezone,
@@ -48,10 +48,9 @@ export function TimezoneForm() {
     const fetchTimezone = async () => {
       try {
         const timezone = await getAdminTimezone();
-
         form.reset({ timezone });
-      } catch (error) {
-        console.log("No time yet");
+      } catch {
+        // Admin has not configured a custom timezone yet
       }
     };
     fetchTimezone();
@@ -64,6 +63,8 @@ export function TimezoneForm() {
 
         if (result.success) {
           toast.success("Timezone updated successfully");
+        } else {
+          toast.error(result.error || "Failed to update timezone");
         }
       } catch (error) {
         console.error(error);
@@ -76,7 +77,7 @@ export function TimezoneForm() {
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit(onSubmit)}
-        className="space-y-6 p-4 border rounded-lg bg-white"
+        className="w-full sm:w-auto space-y-6 p-4 border rounded-lg bg-white"
       >
         <FormField
           control={form.control}
@@ -90,14 +91,14 @@ export function TimezoneForm() {
                 disabled={isPending}
               >
                 <FormControl>
-                  <SelectTrigger className="cursor-pointer">
+                  <SelectTrigger className="w-full cursor-pointer">
                     <SelectValue placeholder="Select a timezone" />
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent position="popper">
                   {TIMEZONES.map((tz) => (
                     <SelectItem className="cursor-pointer" key={tz} value={tz}>
-                      {tz}
+                      {TIMEZONE_LABELS[tz] ?? tz}
                     </SelectItem>
                   ))}
                 </SelectContent>

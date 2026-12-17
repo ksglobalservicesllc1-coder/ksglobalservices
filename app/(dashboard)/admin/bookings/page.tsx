@@ -1,36 +1,65 @@
-import { fetchBookingByAdminIdAction } from "@/app/actions/fetchBookingByAdminId";
+import {
+  fetchBookingByAdminIdAction,
+  AdminBookingItem,
+} from "@/app/actions/fetchBookingByAdminId";
+import { getAdminTimezone } from "@/app/actions/timezoneAction";
 import { cn } from "@/lib/utils";
-import Link from "next/link";
 import {
   Calendar,
   Clock,
   History,
-  Timer,
   ShieldCheck,
   Mail,
   User,
   Briefcase,
-  ChevronLeft,
-  ChevronRight,
   Video,
   Phone,
   ExternalLink,
 } from "lucide-react";
+import {
+  FormattedDate,
+  FormattedTimeRange,
+} from "@/components/FormattedBookingDateTime";
+import { Pagination } from "@/components/ui/pagination";
 
 export default async function AdminBookings({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{
+    page?: string;
+    limit?: string;
+    upcomingPage?: string;
+    upcomingLimit?: string;
+  }>;
 }) {
   const params = await searchParams;
-  const currentPage = Number(params.page) || 1;
-  const limit = 6;
+  const pastPage = params.page;
+  const pastLimit = params.limit ?? 6;
+  const upcomingPage = params.upcomingPage;
+  const upcomingLimit = params.upcomingLimit ?? 6;
 
-  const { upcoming, past, totalPages, totalPast } =
-    await fetchBookingByAdminIdAction(currentPage, limit);
+  const [
+    {
+      upcoming,
+      past,
+      totalPast,
+      totalUpcoming,
+      upcomingPagination,
+      pastPagination,
+    },
+    adminTimezone,
+  ] = await Promise.all([
+    fetchBookingByAdminIdAction({
+      pastPage,
+      pastLimit,
+      upcomingPage,
+      upcomingLimit,
+    }),
+    getAdminTimezone(),
+  ]);
 
   return (
-    <div className="p-4 md:p-10 max-w-7xl mx-auto space-y-12 bg-white min-h-screen">
+    <div className="p-4 md:p-10 max-w-7xl mx-auto space-y-12 bg-white min-h-screen w-full">
       {/* Dashboard Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between border-b border-slate-100 pb-8 gap-6">
         <div>
@@ -48,7 +77,7 @@ export default async function AdminBookings({
               Upcoming
             </p>
             <p className="text-2xl font-black text-slate-900 leading-none mt-1">
-              {upcoming.length}
+              {totalUpcoming}
             </p>
           </div>
           <div className="px-5 py-2">
@@ -64,19 +93,37 @@ export default async function AdminBookings({
 
       {/* Upcoming Section */}
       <section>
-        <div className="flex items-center gap-2 mb-8 text-blue-700">
-          <Clock className="h-5 w-5" />
-          <h2 className="text-xl font-bold tracking-tight uppercase">
-            Scheduled Sessions
-          </h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+          <div className="flex items-center gap-2 text-blue-700">
+            <Clock className="h-5 w-5" />
+            <h2 className="text-xl font-bold tracking-tight uppercase">
+              Scheduled Sessions
+            </h2>
+          </div>
+
+          <Pagination
+            page={upcomingPagination.page}
+            totalPages={upcomingPagination.totalPages}
+            totalItems={upcomingPagination.totalItems}
+            limit={upcomingPagination.limit}
+            pageParamName="upcomingPage"
+            limitParamName="upcomingLimit"
+            showItemCount={false}
+            className="w-auto py-0"
+          />
         </div>
 
         {upcoming.length === 0 ? (
           <EmptyState message="No upcoming sessions found." />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {upcoming.map((booking: any) => (
-              <BookingCard key={booking._id} booking={booking} isPast={false} />
+            {upcoming.map((booking) => (
+              <BookingCard
+                key={booking._id}
+                booking={booking}
+                isPast={false}
+                timeZone={adminTimezone}
+              />
             ))}
           </div>
         )}
@@ -92,48 +139,29 @@ export default async function AdminBookings({
             </h2>
           </div>
 
-          {totalPages > 1 && (
-            <div className="flex items-center gap-3 bg-slate-50 p-1.5 rounded-2xl border border-slate-200">
-              <Link
-                href={`?page=${Math.max(1, currentPage - 1)}`}
-                scroll={false}
-                className={cn(
-                  "h-9 w-9 flex items-center justify-center rounded-xl border border-slate-200 bg-white transition-all shadow-sm",
-                  currentPage <= 1
-                    ? "opacity-30 pointer-events-none"
-                    : "hover:border-blue-300 hover:text-blue-600",
-                )}
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Link>
-
-              <div className="px-2 text-[10px] font-black uppercase text-slate-500 tracking-widest">
-                Page {currentPage}{" "}
-                <span className="text-slate-300 mx-1">/</span> {totalPages}
-              </div>
-
-              <Link
-                href={`?page=${Math.min(totalPages, currentPage + 1)}`}
-                scroll={false}
-                className={cn(
-                  "h-9 w-9 flex items-center justify-center rounded-xl border border-slate-200 bg-white transition-all shadow-sm",
-                  currentPage >= totalPages
-                    ? "opacity-30 pointer-events-none"
-                    : "hover:border-blue-300 hover:text-blue-600",
-                )}
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Link>
-            </div>
-          )}
+          <Pagination
+            page={pastPagination.page}
+            totalPages={pastPagination.totalPages}
+            totalItems={pastPagination.totalItems}
+            limit={pastPagination.limit}
+            pageParamName="page"
+            limitParamName="limit"
+            showItemCount={false}
+            className="w-auto py-0"
+          />
         </div>
 
         {past.length === 0 ? (
           <EmptyState message="Your history is currently empty." />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 opacity-60 grayscale-[0.4] hover:grayscale-0 hover:opacity-100 transition-all duration-500">
-            {past.map((booking: any) => (
-              <BookingCard key={booking._id} booking={booking} isPast={true} />
+            {past.map((booking) => (
+              <BookingCard
+                key={booking._id}
+                booking={booking}
+                isPast={true}
+                timeZone={adminTimezone}
+              />
             ))}
           </div>
         )}
@@ -142,21 +170,16 @@ export default async function AdminBookings({
   );
 }
 
-function BookingCard({ booking, isPast }: { booking: any; isPast: boolean }) {
-  const start = new Date(booking.startTime);
-  const end = new Date(booking.endTime);
-
-  const dateStr = start.toLocaleDateString("en-US", {
-    weekday: "short",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-
-  const timeStr = `${start.toLocaleTimeString([], {
-    hour: "numeric",
-    minute: "2-digit",
-  })} – ${end.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+function BookingCard({
+  booking,
+  isPast,
+  timeZone,
+}: {
+  booking: AdminBookingItem;
+  isPast: boolean;
+  timeZone: string;
+}) {
+  const price = booking.event?.price ?? 0;
 
   return (
     <div
@@ -172,7 +195,7 @@ function BookingCard({ booking, isPast }: { booking: any; isPast: boolean }) {
         <div className="flex items-center gap-4 min-w-0">
           <div
             className={cn(
-              "h-12 w-12 rounded-2xl flex items-center justify-center text-lg font-bold shadow-sm",
+              "h-12 w-12 shrink-0 rounded-2xl flex items-center justify-center text-lg font-bold shadow-sm",
               isPast ? "bg-slate-200 text-slate-500" : "bg-blue-900 text-white",
             )}
           >
@@ -184,14 +207,14 @@ function BookingCard({ booking, isPast }: { booking: any; isPast: boolean }) {
             </h3>
             <p className="text-sm text-blue-600 font-medium flex items-center gap-1.5 truncate">
               <Mail className="h-3.5 w-3.5 shrink-0" />
-              {booking.user?.email}
+              <span className="truncate">{booking.user?.email}</span>
             </p>
           </div>
         </div>
 
         <div
           className={cn(
-            "p-2 rounded-xl border",
+            "p-2 rounded-xl border shrink-0",
             booking.consultationType === "video"
               ? "bg-blue-50 border-blue-100 text-blue-600"
               : "bg-indigo-50 border-indigo-100 text-indigo-600",
@@ -208,7 +231,7 @@ function BookingCard({ booking, isPast }: { booking: any; isPast: boolean }) {
       {/* 2. Merged Information Block */}
       <div className="space-y-4 py-6 border-y border-slate-300">
         <div className="flex items-start gap-3">
-          <div className="mt-1 p-2 bg-white rounded-lg border border-slate-100 shadow-sm">
+          <div className="mt-1 p-2 bg-white rounded-lg border border-slate-100 shadow-sm shrink-0">
             <Briefcase
               className={cn(
                 "h-4 w-4",
@@ -216,7 +239,7 @@ function BookingCard({ booking, isPast }: { booking: any; isPast: boolean }) {
               )}
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-0.5">
               Service Provided
             </p>
@@ -227,7 +250,7 @@ function BookingCard({ booking, isPast }: { booking: any; isPast: boolean }) {
         </div>
 
         <div className="flex items-start gap-3">
-          <div className="mt-1 p-2 bg-white rounded-lg border border-slate-100 shadow-sm">
+          <div className="mt-1 p-2 bg-white rounded-lg border border-slate-100 shadow-sm shrink-0">
             <Calendar
               className={cn(
                 "h-4 w-4",
@@ -235,14 +258,28 @@ function BookingCard({ booking, isPast }: { booking: any; isPast: boolean }) {
               )}
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-0.5">
               Scheduled Date
             </p>
-            <p className="text-sm font-bold text-slate-800">{dateStr}</p>
+            <FormattedDate
+              value={booking.startTime}
+              timeZone={timeZone}
+              options={{
+                weekday: "short",
+                month: "long",
+                day: "numeric",
+                year: "numeric",
+              }}
+              className="text-sm font-bold text-slate-800 block"
+            />
             <p className="text-xs font-semibold text-slate-500 flex items-center gap-1 mt-0.5">
-              <Clock className="h-3 w-3" /> {timeStr}{" "}
-              <span className="mx-1">•</span> <Timer className="h-3 w-3" /> 30m
+              <Clock className="h-3 w-3 shrink-0" />
+              <FormattedTimeRange
+                startTime={booking.startTime}
+                endTime={booking.endTime}
+                timeZone={timeZone}
+              />
             </p>
           </div>
         </div>
@@ -299,7 +336,7 @@ function BookingCard({ booking, isPast }: { booking: any; isPast: boolean }) {
             </p>
             <div className="flex items-center justify-end gap-1">
               <span className="text-xl font-black text-slate-900">
-                ${booking.event?.price || 0}
+                {price === 0 ? "Free" : `$${price}`}
               </span>
             </div>
           </div>
@@ -315,7 +352,8 @@ function BookingCard({ booking, isPast }: { booking: any; isPast: boolean }) {
           {!isPast && <span className="h-1 w-1 bg-slate-300 rounded-full" />}
           {!isPast && (
             <span>
-              Recorded {new Date(booking.createdAt).toLocaleDateString()}
+              Recorded{" "}
+              <FormattedDate value={booking.createdAt} timeZone={timeZone} />
             </span>
           )}
         </div>

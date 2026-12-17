@@ -2,13 +2,15 @@
 
 import { z } from "zod";
 import { headers } from "next/headers";
+import { ObjectId } from "mongodb";
 import { auth } from "@/lib/auth/auth";
 import { verifySuperAdmin } from "@/lib/auth/check-auth";
+import { getAuthDb } from "@/lib/db-client";
 import { revalidatePath } from "next/cache";
 
 const createAdminSchema = z.object({
-  name: z.string().min(2, "Name is too short"),
-  email: z.string().email("Invalid email"),
+  name: z.string().trim().min(2, "Name is too short"),
+  email: z.string().trim().email("Invalid email"),
   password: z.string().min(8, "Password must be at least 8 characters"),
   image: z.string().max(2048, "Image URL is too long").optional(),
 });
@@ -40,7 +42,7 @@ export async function createAdmin(formData: FormData) {
     console.error("[createAdmin] failed:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to create admin.",
+      error: "Failed to create admin.",
     };
   }
 }
@@ -49,24 +51,44 @@ export async function createAdmin(formData: FormData) {
  * Super Admin Action: Delete an Admin
  */
 export async function deleteAdmin(userId: string) {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const sessionUser = await verifySuperAdmin();
 
-  if (!session || session.user.role !== "super-admin") {
-    throw new Error("Unauthorized");
+  if (!userId || !ObjectId.isValid(userId)) {
+    return { success: false, error: "Invalid administrator ID." };
+  }
+
+  if (sessionUser.id === userId) {
+    return { success: false, error: "You cannot delete your own account." };
   }
 
   try {
+    const db = getAuthDb();
+    const targetUser = await db
+      .collection("user")
+      .findOne({ _id: new ObjectId(userId) }, { projection: { role: 1 } });
+
+    if (!targetUser) {
+      return { success: false, error: "Administrator not found." };
+    }
+
+    if (targetUser.role === "super-admin") {
+      return {
+        success: false,
+        error: "Super-admin accounts cannot be deleted here.",
+      };
+    }
+
     await auth.api.removeUser({
       body: {
-        userId: userId,
+        userId,
       },
       headers: await headers(),
     });
 
+    revalidatePath("/admin/manageAdmin");
     return { success: true };
-  } catch (error: any) {
-    return { success: false, error: error.message };
+  } catch (error) {
+    console.error("[deleteAdmin] failed:", error);
+    return { success: false, error: "Failed to delete admin." };
   }
 }

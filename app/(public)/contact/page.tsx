@@ -1,37 +1,42 @@
 "use client";
 
-import { Mail, Phone, MapPin, Send } from "lucide-react";
+import { Send } from "lucide-react";
 import { handleContactForm } from "@/app/actions/public/contactAction";
-import { useState } from "react";
-import { toast } from "sonner";
+import { useRef, useState } from "react";
+import { toast } from "react-toastify";
 
 export default function Contact() {
   const [isPending, setIsPending] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
 
   async function handleSubmit(formData: FormData) {
     setIsPending(true);
-    const result = await handleContactForm(formData);
-    setIsPending(false);
-
-    if (result.success) {
-      toast.success("Message sent successfully!");
-      (document.getElementById("contact-form") as HTMLFormElement).reset();
-    } else {
+    try {
+      const result = await handleContactForm(formData);
+      if (result.success) {
+        toast.success("Message sent successfully!");
+        formRef.current?.reset();
+      } else {
+        toast.error(result.error || "Something went wrong. Please try again.");
+      }
+    } catch {
       toast.error("Something went wrong. Please try again.");
+    } finally {
+      setIsPending(false);
     }
   }
 
   return (
     <div className="min-h-screen bg-white">
-      <main className="max-w-7xl mx-auto px-6 py-16 md:py-24">
+      <div className="max-w-7xl mx-auto px-6 py-16 md:py-24">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-start">
-          {/* Left Side: Info (Unchanged except email text) */}
+          {/* Left Side: Info */}
           <div>
             <span className="text-blue-600 font-bold uppercase tracking-[0.2em] text-sm mb-4 block">
               Get in Touch
             </span>
             <h1 className="text-5xl md:text-6xl font-bold text-gray-900 tracking-tight mb-6">
-              Let's talk about <br />
+              Let&apos;s talk about <br />
               <span className="bg-gradient-to-r from-blue-900 to-blue-600 bg-clip-text text-transparent">
                 your goals.
               </span>
@@ -44,13 +49,22 @@ export default function Contact() {
 
           {/* Right Side: Contact Form */}
           <div className="bg-gray-50 rounded-3xl p-8 md:p-10 border border-gray-100 shadow-sm">
-            <form id="contact-form" action={handleSubmit} className="space-y-6">
+            <form
+              ref={formRef}
+              id="contact-form"
+              action={handleSubmit}
+              className="space-y-6"
+            >
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
-                  <label className="text-sm font-semibold text-gray-700 ml-1">
+                  <label
+                    htmlFor="contact-name"
+                    className="text-sm font-semibold text-gray-700 ml-1"
+                  >
                     Full Name
                   </label>
                   <input
+                    id="contact-name"
                     name="name"
                     required
                     type="text"
@@ -59,10 +73,14 @@ export default function Contact() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-semibold text-gray-700 ml-1">
+                  <label
+                    htmlFor="contact-email"
+                    className="text-sm font-semibold text-gray-700 ml-1"
+                  >
                     Email Address
                   </label>
                   <input
+                    id="contact-email"
                     name="email"
                     required
                     type="email"
@@ -73,10 +91,14 @@ export default function Contact() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-semibold text-gray-700 ml-1">
+                <label
+                  htmlFor="contact-subject"
+                  className="text-sm font-semibold text-gray-700 ml-1"
+                >
                   Subject
                 </label>
                 <input
+                  id="contact-subject"
                   name="subject"
                   required
                   type="text"
@@ -86,10 +108,14 @@ export default function Contact() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-semibold text-gray-700 ml-1">
+                <label
+                  htmlFor="contact-message"
+                  className="text-sm font-semibold text-gray-700 ml-1"
+                >
                   Message
                 </label>
                 <textarea
+                  id="contact-message"
                   name="message"
                   required
                   rows={4}
@@ -109,7 +135,7 @@ export default function Contact() {
             </form>
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

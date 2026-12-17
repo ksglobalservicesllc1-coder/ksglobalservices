@@ -47,6 +47,11 @@ export async function createZoomMeeting(
   });
 
   const data = await response.json();
+  if (!response.ok) {
+    console.error("Zoom API Error:", data);
+    throw new Error(data.message || "Failed to create Zoom meeting");
+  }
+
   return {
     joinUrl: data.join_url, // For the User
     startUrl: data.start_url, // For the Admin (Host)

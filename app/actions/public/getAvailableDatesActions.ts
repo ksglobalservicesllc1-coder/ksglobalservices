@@ -5,6 +5,8 @@ import { Types } from "mongoose";
 import { Schedule } from "@/lib/models/Schedule";
 import { Booking } from "@/lib/models/Booking";
 import { getAdminTimezoneById } from "@/app/actions/timezoneAction";
+import { convertToUTC, convertFromUTC } from "@/lib/timezone-converter";
+import { DEFAULT_TIMEZONE } from "@/lib/constants/time-zones";
 
 interface AvailableDate {
   date: string;
@@ -41,12 +43,11 @@ export async function getAvailableDates(
 
     const adminObjectId = new Types.ObjectId(adminId);
 
-    // FIXED: get timezone WITHOUT auth
-    let adminTimezone = "UTC";
+    let adminTimezone: string = DEFAULT_TIMEZONE;
     try {
       adminTimezone = await getAdminTimezoneById(adminId);
     } catch {
-      console.warn("Fallback to UTC timezone");
+      console.warn(`Fallback to ${DEFAULT_TIMEZONE} timezone`);
     }
 
     const now = new Date();
@@ -58,7 +59,6 @@ export async function getAvailableDates(
       nowInTz.getDate(),
     );
 
-    // sanitize range
     let start = startDate ? toAdminTz(startDate, adminTimezone) : today;
     let end = endDate ? toAdminTz(endDate, adminTimezone) : null;
 
@@ -78,7 +78,6 @@ export async function getAvailableDates(
       end.setDate(end.getDate() + MAX_DAYS_AHEAD);
     }
 
-    // Generate date list
     const dates: string[] = [];
     const daysSet = new Set<number>();
 
@@ -94,7 +93,6 @@ export async function getAvailableDates(
 
     if (!dates.length) return [];
 
-    // Get schedules
     const dayNames = [
       "Sunday",
       "Monday",
@@ -114,20 +112,31 @@ export async function getAvailableDates(
 
     const scheduleMap = new Map(schedules.map((s) => [s.dayOfWeek, s]));
 
-    // Get bookings
-    const startUTC = new Date(dates[0] + "T00:00:00.000Z");
-    const endUTC = new Date(dates[dates.length - 1] + "T23:59:59.999Z");
+    const startUTC = convertToUTC(
+      "00:00",
+      adminTimezone,
+      new Date(`${dates[0]}T12:00:00.000Z`),
+    );
+    const endUTC = new Date(
+      convertToUTC(
+        "23:59",
+        adminTimezone,
+        new Date(`${dates[dates.length - 1]}T12:00:00.000Z`),
+      ).getTime() + 59_999,
+    );
 
     const bookings = await Booking.find(
       {
         adminId: adminObjectId,
         startTime: { $gte: startUTC, $lte: endUTC },
-        status: { $nin: ["cancelled", "rejected"] },
+        $or: [
+          { status: "confirmed" },
+          { status: "pending", expiresAt: { $gt: now } },
+        ],
       },
       { startTime: 1 },
     ).lean();
 
-    // Group bookings by date
     const bookingsMap = new Map<string, Map<number, number>>();
 
     for (const booking of bookings) {
@@ -146,7 +155,6 @@ export async function getAvailableDates(
       dateBookings.set(slotTime, (dateBookings.get(slotTime) || 0) + 1);
     }
 
-    // Build result
     const results: AvailableDate[] = [];
 
     for (const dateStr of dates) {
@@ -158,7 +166,9 @@ export async function getAvailableDates(
       const schedule = scheduleMap.get(dayName);
       if (!schedule?.timeSlots?.length) continue;
 
-      const enabledSlots = schedule.timeSlots.filter((s: any) => s.isEnabled);
+      const enabledSlots = schedule.timeSlots.filter(
+        (s: { isEnabled?: boolean; startTime: string | Date }) => s.isEnabled,
+      );
 
       if (!enabledSlots.length) continue;
 
@@ -166,18 +176,15 @@ export async function getAvailableDates(
 
       let availableCount = 0;
 
+      const targetDate = new Date(`${dateStr}T12:00:00.000Z`);
+
       for (const slot of enabledSlots) {
-        const slotStart = new Date(slot.startTime);
-        if (isNaN(slotStart.getTime())) continue;
+        const timeHHMM =
+          typeof slot.startTime === "string" && !slot.startTime.includes("T")
+            ? slot.startTime
+            : convertFromUTC(slot.startTime, adminTimezone);
 
-        const slotUTC = new Date(Date.UTC(y, m - 1, d));
-        slotUTC.setUTCHours(
-          slotStart.getUTCHours(),
-          slotStart.getUTCMinutes(),
-          0,
-          0,
-        );
-
+        const slotUTC = convertToUTC(timeHHMM, adminTimezone, targetDate);
         const timestamp = slotUTC.getTime();
         const booked = bookingsForDate.get(timestamp) || 0;
 

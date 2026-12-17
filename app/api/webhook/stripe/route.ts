@@ -2,11 +2,21 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import connectDB from "@/lib/db";
-import client from "@/lib/db-client";
+import { getAuthDb } from "@/lib/db-client";
 import { Booking } from "@/lib/models/Booking";
+import { Event } from "@/lib/models/Event";
 import { ObjectId } from "mongodb";
 import { sendEmail } from "@/lib/email/sendEmail";
+import {
+  EMAIL_BRAND,
+  escapeHtml,
+  renderDetailCard,
+  renderEmailButton,
+  renderEmailLayout,
+} from "@/lib/email/emailLayout";
 import { createZoomMeeting } from "@/lib/zoom";
+import { getAdminTimezoneById } from "@/app/actions/timezoneAction";
+import { DEFAULT_TIMEZONE } from "@/lib/constants/time-zones";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
@@ -22,7 +32,7 @@ export async function POST(req: Request) {
       sig,
       process.env.STRIPE_WEBHOOK_SECRET!,
     );
-  } catch (err) {
+  } catch {
     return NextResponse.json({ error: "Webhook error" }, { status: 400 });
   }
 
@@ -30,28 +40,47 @@ export async function POST(req: Request) {
     const session = event.data.object as Stripe.Checkout.Session;
     const bookingId = session.metadata?.bookingId;
 
-    if (!bookingId)
+    if (!bookingId) {
       return NextResponse.json({ error: "No bookingId" }, { status: 400 });
+    }
 
     await connectDB();
 
     const booking = await Booking.findById(bookingId);
-    if (!booking)
+    if (!booking) {
       return NextResponse.json({ error: "Booking not found" }, { status: 404 });
+    }
 
     // Prevent double-processing
-    if (booking.paymentStatus === "paid")
+    if (booking.paymentStatus === "paid") {
       return NextResponse.json({ received: true });
+    }
 
     // Create Zoom meeting if video
-    let zoomJoinUrl: string | null = null;
-    let zoomStartUrl: string | null = null;
+    let zoomJoinUrl: string | undefined;
+    let zoomStartUrl: string | undefined;
 
     if (booking.consultationType === "video") {
+      const bookingEvent = await Event.findById(booking.eventId)
+        .select("durationMinutes")
+        .lean<{ durationMinutes?: number } | null>();
+      const slotDurationMinutes = Math.round(
+        (new Date(booking.endTime).getTime() -
+          new Date(booking.startTime).getTime()) /
+          60_000,
+      );
+      const durationMinutes =
+        typeof bookingEvent?.durationMinutes === "number" &&
+        bookingEvent.durationMinutes > 0
+          ? bookingEvent.durationMinutes
+          : Number.isFinite(slotDurationMinutes) && slotDurationMinutes > 0
+            ? slotDurationMinutes
+            : 30;
+
       const zoomData = await createZoomMeeting(
         `Consultation Booking #${bookingId.toString().slice(-8)}`,
         booking.startTime,
-        30, // duration in minutes (can fetch from Event)
+        durationMinutes,
       );
       zoomJoinUrl = zoomData.joinUrl;
       zoomStartUrl = zoomData.startUrl;
@@ -63,108 +92,186 @@ export async function POST(req: Request) {
     booking.paymentIntentId = session.payment_intent as string;
     booking.zoomJoinUrl = zoomJoinUrl;
     booking.zoomStartUrl = zoomStartUrl;
-    await booking.save();
 
     try {
-      const db = client.db("auth_db");
-
-      const userDetails = await db
-        .collection("user")
-        .findOne(
-          { _id: new ObjectId(booking.userId) },
-          { projection: { name: 1, email: 1 } },
+      await booking.save();
+    } catch (saveError: unknown) {
+      if (
+        typeof saveError === "object" &&
+        saveError !== null &&
+        "code" in saveError &&
+        (saveError as { code?: number }).code === 11000
+      ) {
+        console.error(
+          "Duplicate confirmed booking detected in Stripe webhook (E11000):",
+          {
+            bookingId,
+            adminId: booking.adminId,
+            startTime: booking.startTime,
+          },
         );
+        booking.status = "conflict";
+        booking.paymentStatus = "paid";
+        await booking.save();
+        return NextResponse.json({
+          received: true,
+          status: "conflict",
+          message: "Double booking detected; flagged for admin resolution",
+        });
+      }
+      throw saveError;
+    }
 
-      const adminDetails = await db
-        .collection("user")
-        .findOne(
-          { _id: new ObjectId(booking.adminId) },
-          { projection: { name: 1, email: 1 } },
-        );
+    try {
+      const db = getAuthDb();
 
-      const amount = (session.amount_total! / 100).toFixed(2);
+      const [userDetails, adminDetails] = await Promise.all([
+        db
+          .collection("user")
+          .findOne(
+            { _id: new ObjectId(booking.userId) },
+            { projection: { name: 1, email: 1 } },
+          ),
+        db
+          .collection("user")
+          .findOne(
+            { _id: new ObjectId(booking.adminId) },
+            { projection: { name: 1, email: 1 } },
+          ),
+      ]);
+
+      const amount = ((session.amount_total ?? 0) / 100).toFixed(2);
       const currency = session.currency?.toUpperCase();
+
+      const emailTasks: Promise<unknown>[] = [];
 
       // USER EMAIL
       if (userDetails?.email) {
-        await sendEmail({
-          to: userDetails.email,
-          subject: "Booking Confirmed! | KS Global Services",
-          html: `
-          <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; background-color: #f9fafb; padding: 40px 20px;">
-            <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; border: 1px solid #e5e7eb; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);">
-              <div style="background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%); padding: 30px; text-align: center;">
-                <h1 style="color: white; margin: 0; font-size: 24px; letter-spacing: 1px; text-transform: uppercase;">Booking Confirmed</h1>
-              </div>
-              <div style="padding: 40px 30px;">
-                <h2 style="color: #111827; font-size: 20px; margin-bottom: 16px;">Hello ${userDetails.name},</h2>
-                <p style="color: #4b5563; font-size: 16px; line-height: 1.6; margin-bottom: 24px;">
+        emailTasks.push(
+          sendEmail({
+            to: userDetails.email,
+            subject: "Booking Confirmed! | KS Global Services",
+            html: renderEmailLayout({
+              eyebrow: "Booking Confirmation",
+              title: "Booking Confirmed",
+              subtitle: "Your payment succeeded and your consultation is scheduled.",
+              bodyHtml: `
+                <p style="margin: 0 0 14px 0; font-size: 16px; font-weight: 600; color: ${EMAIL_BRAND.navy950};">
+                  Hello ${escapeHtml(userDetails.name || "there")},
+                </p>
+                <p style="margin: 0 0 18px 0;">
                   Your payment was successful. Your professional consultation is now scheduled and confirmed.
                 </p>
-
-                <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin-bottom: 24px;">
-                  <p style="margin: 0 0 10px 0; color: #64748b; font-size: 14px; font-weight: bold; text-transform: uppercase;">Consultation Details</p>
-                  <p style="margin: 5px 0; font-size: 16px; color: #1e293b;"><strong>Booking ID:</strong> <span style="color: #2563eb;">#${bookingId.toString().slice(-8)}</span></p>
-                  <p style="margin: 5px 0; font-size: 16px; color: #1e293b;"><strong>Amount Paid:</strong> ${amount} ${currency}</p>
-                  ${
-                    zoomJoinUrl
-                      ? `<p style="margin: 10px 0; font-size: 16px; color: #1e293b;"><strong>Join Link:</strong> <a href="${zoomJoinUrl}" style="color: #2563eb;">Click to Join</a></p>`
-                      : ""
-                  }
-                </div>
-
-                <p style="color: #6b7280; font-size: 14px; text-align: center; margin-top: 32px;">
-                  Thank you for choosing KS Global Services.
-                </p>
-              </div>
-            </div>
-          </div>
-          `,
-        });
+                ${renderDetailCard({
+                  heading: "Consultation Details",
+                  rows: [
+                    {
+                      label: "Booking ID",
+                      valueHtml: `<span style="color: ${EMAIL_BRAND.blue};">#${escapeHtml(bookingId.toString().slice(-8))}</span>`,
+                    },
+                    {
+                      label: "Amount Paid",
+                      valueHtml: `${escapeHtml(amount)} ${escapeHtml(currency || "")}`,
+                    },
+                  ],
+                })}
+                ${
+                  zoomJoinUrl
+                    ? renderEmailButton({
+                        href: zoomJoinUrl,
+                        label: "Join Video Meeting",
+                        variant: "primary",
+                      })
+                    : ""
+                }
+              `,
+              footerNote: "Thank you for choosing KS Global Services.",
+            }),
+          }),
+        );
       }
 
-      // ✅ ADMIN EMAIL
+      // ADMIN EMAIL
       if (adminDetails?.email) {
-        await sendEmail({
-          to: adminDetails.email,
-          subject: "New Booking | KS Global Services",
-          html: `
-          <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; background-color: #ffffff; padding: 40px 20px; border-top: 4px solid #1e293b;">
-            <div style="max-width: 600px; margin: 0 auto;">
-              <span style="color: #2563eb; font-weight: bold; font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em;">Admin Notification</span>
-              <h2 style="color: #111827; font-size: 28px; margin-top: 8px;">New Booking</h2>
-              <hr style="border: 0; border-top: 1px solid #f3f4f6; margin: 24px 0;" />
-
-              <div style="margin-bottom: 30px;">
-                <p style="font-size: 16px; color: #374151;">A new consultation has been booked.</p>
-
-                <table style="width: 100%; border-collapse: collapse; margin-top: 20px;">
-                  <tr>
-                    <td style="padding: 12px 0; border-bottom: 1px solid #f3f4f6; color: #6b7280;">Customer</td>
-                    <td style="padding: 12px 0; border-bottom: 1px solid #f3f4f6; color: #111827; font-weight: bold; text-align: right;">${userDetails?.name}</td>
-                  </tr>
-                  <tr>
-                    <td style="padding: 12px 0; border-bottom: 1px solid #f3f4f6; color: #6b7280;">Email</td>
-                    <td style="padding: 12px 0; border-bottom: 1px solid #f3f4f6; color: #111827; text-align: right;">${userDetails?.email}</td>
-                  </tr>
-                  <tr>
-                    <td style="padding: 12px 0; border-bottom: 1px solid #f3f4f6; color: #6b7280;">Revenue</td>
-                    <td style="padding: 12px 0; border-bottom: 1px solid #f3f4f6; color: #059669; font-weight: bold; text-align: right;">+${amount} ${currency}</td>
-                  </tr>
-                  ${
-                    zoomStartUrl
-                      ? `<tr>
-                          <td style="padding: 12px 0; color: #6b7280;">Start Meeting</td>
-                          <td style="padding: 12px 0; color: #111827; font-weight: bold; text-align: right;"><a href="${zoomStartUrl}" style="color: #2563eb;">Click to Start</a></td>
-                        </tr>`
-                      : ""
-                  }
-                </table>
-              </div>
-            </div>
-          </div>
-          `,
+        const adminTimezone = await getAdminTimezoneById(
+          booking.adminId.toString(),
+        ).catch(() => DEFAULT_TIMEZONE);
+        const startDate = new Date(booking.startTime);
+        const endDate = new Date(booking.endTime);
+        const formattedDate = startDate.toLocaleDateString("en-US", {
+          weekday: "short",
+          month: "long",
+          day: "numeric",
+          year: "numeric",
+          timeZone: adminTimezone,
         });
+        const formattedTime = `${startDate.toLocaleTimeString("en-US", {
+          hour: "numeric",
+          minute: "2-digit",
+          timeZone: adminTimezone,
+        })} – ${endDate.toLocaleTimeString("en-US", {
+          hour: "numeric",
+          minute: "2-digit",
+          timeZone: adminTimezone,
+          timeZoneName: "short",
+        })}`;
+
+        emailTasks.push(
+          sendEmail({
+            to: adminDetails.email,
+            subject: "New Booking Confirmed | KS Global Services",
+            html: renderEmailLayout({
+              eyebrow: "Admin Notification",
+              title: "New Booking Received",
+              subtitle: "A client consultation has been paid and confirmed.",
+              bodyHtml: `
+                <p style="margin: 0 0 14px 0; font-size: 16px; font-weight: 600; color: ${EMAIL_BRAND.navy950};">
+                  Hello ${escapeHtml(adminDetails?.name || "Admin")},
+                </p>
+                <p style="margin: 0 0 18px 0;">
+                  A new client consultation has been booked and payment has been confirmed.
+                </p>
+                ${renderDetailCard({
+                  heading: "Consultation Details",
+                  rows: [
+                    {
+                      label: "Booking ID",
+                      valueHtml: `<span style="color: ${EMAIL_BRAND.blue};">#${escapeHtml(bookingId.toString().slice(-8))}</span>`,
+                    },
+                    {
+                      label: "Customer",
+                      valueHtml: escapeHtml(userDetails?.name || "Unknown"),
+                    },
+                    {
+                      label: "Email",
+                      valueHtml: escapeHtml(userDetails?.email || "Unknown"),
+                    },
+                    { label: "Date", valueHtml: escapeHtml(formattedDate) },
+                    { label: "Time", valueHtml: escapeHtml(formattedTime) },
+                    {
+                      label: "Amount Paid",
+                      valueHtml: `${escapeHtml(amount)} ${escapeHtml(currency || "")}`,
+                    },
+                  ],
+                })}
+                ${
+                  zoomStartUrl
+                    ? renderEmailButton({
+                        href: zoomStartUrl,
+                        label: "Start Meeting",
+                        variant: "dark",
+                      })
+                    : ""
+                }
+              `,
+              footerNote: "KS Global Services Notification",
+            }),
+          }),
+        );
+      }
+
+      if (emailTasks.length > 0) {
+        await Promise.all(emailTasks);
       }
     } catch (err) {
       console.error("Post-payment notification failed:", err);

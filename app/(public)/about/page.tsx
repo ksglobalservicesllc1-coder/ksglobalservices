@@ -1,6 +1,4 @@
-"use client";
-
-import { Shield, Globe, FileText, CheckCircle, Scale } from "lucide-react";
+import { Shield, CheckCircle, Scale } from "lucide-react";
 import Link from "next/link";
 
 export default function About() {

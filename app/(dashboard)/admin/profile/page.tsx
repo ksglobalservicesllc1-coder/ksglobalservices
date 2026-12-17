@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { profileSchema, ProfileType } from "@/lib/schemas/profile.schema";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, Controller, type Control } from "react-hook-form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth/auth-client";
@@ -11,7 +11,6 @@ import {
   FiEdit2,
   FiX,
   FiCamera,
-  FiTrash2,
   FiUser,
   FiMail,
   FiLock,
@@ -56,7 +55,6 @@ export default function UpdateProfile() {
     try {
       setIsUpdating(true);
 
-      // 1. Update Profile Info
       const { error: profileError } = await authClient.updateUser({
         name: `${values.firstName} ${values.lastName}`,
         image: values.image,
@@ -64,7 +62,7 @@ export default function UpdateProfile() {
 
       if (profileError) throw new Error(profileError.message);
 
-      // 2. Handle Password Change if fields are filled
+      let passwordChanged = false;
       if (values.currentPassword && values.newPassword) {
         const { error: passError } = await authClient.changePassword({
           newPassword: values.newPassword,
@@ -73,32 +71,30 @@ export default function UpdateProfile() {
         });
 
         if (passError) throw new Error(passError.message);
-        toast.success("Password updated successfully!");
+        passwordChanged = true;
       }
 
       await refetch();
 
-      // Clear password fields after success
       form.setValue("currentPassword", "");
       form.setValue("newPassword", "");
-    } catch (err: any) {
-      toast.error(err.message || "Something went wrong");
+      setEditingField(null);
+
+      toast.success(
+        passwordChanged
+          ? "Profile and password updated successfully!"
+          : "Profile updated successfully!",
+      );
+
+      router.push("/dashboard");
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : "Something went wrong";
+      toast.error(message);
     } finally {
       setIsUpdating(false);
     }
   }
-
-  const handleDeleteProfile = async () => {
-    if (!confirm("Are you sure? This action is permanent.")) return;
-    try {
-      const { error } = await authClient.deleteUser();
-      if (error) throw error;
-      toast.success("Account deleted");
-      router.push("/auth/sign-in");
-    } catch (error: any) {
-      toast.error(error.message || "Failed to delete profile");
-    }
-  };
 
   if (isPending) {
     return (
@@ -109,7 +105,7 @@ export default function UpdateProfile() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto p-4 sm:p-6 lg:p-8">
+    <div className="max-w-3xl mx-auto p-4 sm:p-6 lg:p-8 w-full">
       <div className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight">Account Settings</h1>
         <p className="text-muted-foreground mt-1">
@@ -140,16 +136,26 @@ export default function UpdateProfile() {
 
                   <CldUploadWidget
                     signatureEndpoint="/api/upload-image"
-                    onSuccess={(result: any) => {
-                      const url = result?.info?.secure_url;
-                      if (url)
-                        form.setValue("image", url, { shouldDirty: true });
+                    options={{
+                      maxFileSize: 2000000,
+                      clientAllowedFormats: ["jpg", "jpeg", "png", "gif", "webp"],
+                    }}
+                    onSuccess={(result) => {
+                      const info =
+                        typeof result?.info === "object" && result.info !== null
+                          ? (result.info as { secure_url?: string })
+                          : null;
+                      if (info?.secure_url)
+                        form.setValue("image", info.secure_url, {
+                          shouldDirty: true,
+                        });
                     }}
                   >
                     {({ open }) => (
                       <button
                         type="button"
                         onClick={() => open()}
+                        aria-label="Upload profile photo"
                         className="absolute bottom-0 right-0 p-2.5 bg-primary text-primary-foreground rounded-full shadow-lg hover:bg-primary/90 transition-all hover:scale-105 active:scale-95"
                       >
                         <FiCamera className="w-4 h-4" />
@@ -196,9 +202,11 @@ export default function UpdateProfile() {
             <label className="text-sm font-medium mb-1.5 block">
               Email Address
             </label>
-            <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 border text-muted-foreground cursor-not-allowed">
-              <FiMail className="w-4 h-4" />
-              <span className="text-sm">{form.getValues("email")}</span>
+            <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 border text-muted-foreground cursor-not-allowed min-w-0">
+              <FiMail className="w-4 h-4 shrink-0" />
+              <span className="text-sm min-w-0 truncate">
+                {form.getValues("email")}
+              </span>
             </div>
           </div>
         </section>
@@ -230,7 +238,7 @@ export default function UpdateProfile() {
             </div>
           </div>
           <p className="text-xs text-muted-foreground italic">
-            Leave password fields blank if you don't want to change it.
+            Leave password fields blank if you don&apos;t want to change it.
           </p>
         </section>
 
@@ -262,6 +270,15 @@ export default function UpdateProfile() {
   );
 }
 
+interface ProfileFieldProps {
+  name: "firstName" | "lastName";
+  label: string;
+  control: Control<ProfileType>;
+  isEditing: boolean;
+  setEditing: (field: string | null) => void;
+  icon: React.ReactNode;
+}
+
 function ProfileField({
   name,
   label,
@@ -269,7 +286,7 @@ function ProfileField({
   isEditing,
   setEditing,
   icon,
-}: any) {
+}: ProfileFieldProps) {
   return (
     <Controller
       control={control}
@@ -295,15 +312,15 @@ function ProfileField({
               onClick={() => setEditing(name)}
               className="flex items-center justify-between px-3 h-10 rounded-lg border bg-background hover:border-primary/50 hover:bg-accent/50 transition-all cursor-pointer group"
             >
-              <div className="flex items-center gap-3">
-                <span className="text-muted-foreground group-hover:text-primary">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="text-muted-foreground group-hover:text-primary shrink-0">
                   {icon}
                 </span>
-                <span className="text-sm font-medium">
+                <span className="text-sm font-medium truncate">
                   {field.value || "Not set"}
                 </span>
               </div>
-              <FiEdit2 className="w-3.5 h-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+              <FiEdit2 className="w-3.5 h-3.5 text-muted-foreground opacity-60 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0" />
             </div>
           )}
           {fieldState.invalid && (

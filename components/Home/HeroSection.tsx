@@ -1,34 +1,67 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "../ui/button";
 import { CalendarDays } from "lucide-react";
 import { getAdmins } from "@/app/actions/public/adminAction";
 
-type Admin = {
+export type HeroAdmin = {
   _id: string;
   name: string;
-  image: string;
+  image?: string;
 };
 
-export default function HeroSection() {
-  const [admins, setAdmins] = useState<Admin[]>([]);
-  const [isReady, setIsReady] = useState(false);
+const IMAGE_HOST_ALLOWLIST = new Set([
+  "res.cloudinary.com",
+  "images.unsplash.com",
+]);
+
+function isOptimizedImageSrc(src: string): boolean {
+  if (src.startsWith("/")) return true;
+  try {
+    const parsed = new URL(src);
+    return (
+      parsed.protocol === "https:" && IMAGE_HOST_ALLOWLIST.has(parsed.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export default function HeroSection({
+  initialAdmins,
+}: {
+  initialAdmins?: HeroAdmin[];
+}) {
+  const [fetchedAdmins, setFetchedAdmins] = useState<HeroAdmin[]>([]);
+  const [hasFetched, setHasFetched] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
+    if (initialAdmins !== undefined) {
+      return;
+    }
+
+    let isMounted = true;
     async function fetchAdmins() {
       const res = await getAdmins();
-      if (res.success) {
-        setAdmins(res.data as Admin[]);
-        setIsReady(true);
+      if (isMounted && res.success) {
+        setFetchedAdmins(res.data as HeroAdmin[]);
+        setHasFetched(true);
       }
     }
     fetchAdmins();
-  }, []);
+    return () => {
+      isMounted = false;
+    };
+  }, [initialAdmins]);
 
-  const handleSchedule = (id: string) => router.push(`events/admin/${id}`);
+  const admins = initialAdmins ?? fetchedAdmins;
+  const isReady = initialAdmins !== undefined || hasFetched;
+
+  const handleSchedule = (id: string) => router.push(`/events/admin/${id}`);
 
   if (!isReady || admins.length === 0) return null;
 
@@ -54,60 +87,46 @@ export default function HeroSection() {
 
         {/* Infinite Slide Container */}
         <div className="relative w-full overflow-hidden">
-          {/* The 'animate-infinite-scroll' class needs to be defined in your tailwind.config.js 
-            or via a <style> tag. I've added a style tag below for an out-of-the-box solution.
-          */}
           <div className="flex w-fit gap-6 md:gap-4 animate-infinite-scroll">
             {/* Render the list twice to create the infinite illusion */}
-            {[...admins, ...admins].map((admin, index) => (
-              <div
-                key={`${admin._id}-${index}`}
-                className="group flex flex-col items-center min-w-[300px] md:min-w-[400px] transition-all duration-300"
-              >
-                <div className="relative mb-8">
-                  <div className="w-48 h-48 md:w-64 md:h-64 rounded-full overflow-hidden border-4 border-white shadow-md transition-transform duration-300 group-hover:-translate-y-2">
-                    <img
-                      src={admin.image}
-                      alt={admin.name}
-                      className="w-full h-full object-cover object-top"
-                    />
-                  </div>
-                </div>
-
-                <h3 className="text-2xl uppercase md:text-3xl text-center font-bold text-slate-800 mb-8 group-hover:text-blue-700 transition-colors">
-                  {admin.name}
-                </h3>
-
-                <Button
-                  onClick={() => handleSchedule(admin._id)}
-                  className="w-64 bg-blue-700 hover:bg-blue-800 cursor-pointer text-white uppercase text-xs rounded-full py-7 font-semibold transition-all hover:shadow-md active:scale-95 flex items-center justify-center gap-3"
+            {[...admins, ...admins].map((admin, index) => {
+              const imageSrc = admin.image || "/logo.png";
+              return (
+                <div
+                  key={`${admin._id}-${index}`}
+                  className="group flex flex-col items-center min-w-[300px] md:min-w-[400px] transition-all duration-300"
                 >
-                  <CalendarDays className="h-5 w-5" />
-                  Schedule Consultation
-                </Button>
-              </div>
-            ))}
+                  <div className="relative mb-8">
+                    <div className="relative w-48 h-48 md:w-64 md:h-64 rounded-full overflow-hidden border-4 border-white shadow-md transition-transform duration-300 group-hover:-translate-y-2 bg-white">
+                      <Image
+                        src={imageSrc}
+                        alt={admin.name}
+                        fill
+                        sizes="(max-width: 768px) 192px, 256px"
+                        unoptimized={!isOptimizedImageSrc(imageSrc)}
+                        className="object-cover object-top"
+                      />
+                    </div>
+                  </div>
+
+                  <h3 className="text-2xl uppercase md:text-3xl text-center font-bold text-slate-800 mb-8 group-hover:text-blue-700 transition-colors">
+                    {admin.name}
+                  </h3>
+
+                  <Button
+                    type="button"
+                    onClick={() => handleSchedule(admin._id)}
+                    className="w-64 bg-blue-700 hover:bg-blue-800 cursor-pointer text-white uppercase text-xs rounded-full py-7 font-semibold transition-all hover:shadow-md active:scale-95 flex items-center justify-center gap-3"
+                  >
+                    <CalendarDays className="h-5 w-5" />
+                    Schedule Consultation
+                  </Button>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
-
-      <style jsx global>{`
-        @keyframes infinite-scroll {
-          from {
-            transform: translateX(0);
-          }
-          to {
-            transform: translateX(-50%);
-          }
-        }
-        .animate-infinite-scroll {
-          animation: infinite-scroll 80s linear infinite;
-        }
-        /* This is the missing piece */
-        .animate-infinite-scroll:hover {
-          animation-play-state: paused;
-        }
-      `}</style>
     </section>
   );
 }

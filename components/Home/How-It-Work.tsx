@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, MouseEvent, TouchEvent } from "react";
+import React, { useRef, MouseEvent, TouchEvent } from "react";
 import { cn } from "@/lib/utils";
 import {
   CalendarClock,
@@ -40,28 +40,31 @@ const steps = [
 ];
 
 export default function HowItWorks() {
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
-  const [isVisible, setIsVisible] = useState(false);
+  const glowRef = useRef<HTMLDivElement>(null);
 
-  // Desktop Mouse Handler
-  const handleMouseMove = (e: MouseEvent) => {
-    setIsVisible(true);
-    const rect = e.currentTarget.getBoundingClientRect();
-    setMousePos({
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
-    });
+  const updateGlow = (x: number, y: number, visible: boolean) => {
+    const el = glowRef.current;
+    if (!el) return;
+    el.style.transform = `translate3d(${x - 300}px, ${y - 300}px, 0)`;
+    el.style.opacity = visible ? "1" : "0";
   };
 
-  // Mobile Touch Handler
-  const handleTouchMove = (e: TouchEvent) => {
-    setIsVisible(true);
+  const handleMouseMove = (e: MouseEvent) => {
     const rect = e.currentTarget.getBoundingClientRect();
+    updateGlow(e.clientX - rect.left, e.clientY - rect.top, true);
+  };
+
+  const handleTouchMove = (e: TouchEvent) => {
     const touch = e.touches[0];
-    setMousePos({
-      x: touch.clientX - rect.left,
-      y: touch.clientY - rect.top,
-    });
+    if (!touch) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    updateGlow(touch.clientX - rect.left, touch.clientY - rect.top, true);
+  };
+
+  const hideGlow = () => {
+    if (glowRef.current) {
+      glowRef.current.style.opacity = "0";
+    }
   };
 
   return (
@@ -69,22 +72,19 @@ export default function HowItWorks() {
       className="relative bg-gray-50 py-20 md:py-32 px-6 overflow-hidden"
       onMouseMove={handleMouseMove}
       onTouchMove={handleTouchMove}
-      onMouseLeave={() => setIsVisible(false)}
-      // Optional: hide glow when touch ends
-      onTouchEnd={() => setIsVisible(false)}
+      onMouseLeave={hideGlow}
+      onTouchEnd={hideGlow}
     >
       {/* Dynamic Background Glow */}
       <div
-        className="pointer-events-none absolute transition-opacity duration-500 z-0"
+        ref={glowRef}
+        className="pointer-events-none absolute left-0 top-0 transition-opacity duration-500 z-0"
         style={{
           width: "600px",
           height: "600px",
-          // Fixed: Changed 'bg-blue-700' to a hex or rgb value for the CSS gradient
           background:
             "radial-gradient(circle, rgba(29, 78, 216, 0.15) 0%, transparent 70%)",
-          left: `${mousePos.x - 300}px`,
-          top: `${mousePos.y - 300}px`,
-          opacity: isVisible ? 1 : 0,
+          opacity: 0,
         }}
       />
 
@@ -111,7 +111,6 @@ export default function HowItWorks() {
               style={{ animationDelay: `${index * 150}ms` }}
               className={cn(
                 "group relative flex flex-col p-10 rounded-[2.5rem] border border-gray-100 bg-blue-100/60 backdrop-blur-sm transition-all duration-700 ease-[cubic-bezier(0.23,1,0.32,1)]",
-                // Note: 'hover:' effects trigger on "Tap" on mobile devices automatically
                 "hover:bg-white hover:shadow-2xl hover:shadow-blue-600/5 hover:-translate-y-3 animate-in fade-in slide-in-from-bottom-10 fill-mode-both",
               )}
             >

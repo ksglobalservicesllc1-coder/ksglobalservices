@@ -18,7 +18,7 @@ export default function ManageAdmin() {
   const [tab, setTab] = useState("view");
 
   return (
-    <div className=" bg-slate-50/50 p-4 md:p-10 mx-auto">
+    <div className="w-full bg-slate-50/50 p-4 md:p-10 mx-auto">
       <div className="max-w-5xl mx-auto space-y-8">
         {/* Header Section */}
         <header className="flex flex-col gap-2 border-b pb-6">

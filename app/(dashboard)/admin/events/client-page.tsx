@@ -8,23 +8,37 @@ import { EventCard } from "../../components/events/EventCard";
 import { deleteEvent } from "../../../actions/eventAction";
 import { toast } from "sonner";
 
+export interface EventItem {
+  _id: string;
+  name: string;
+  description?: string;
+  isFree?: boolean;
+  price: number;
+  durationMinutes: number;
+  bufferMinutes?: number;
+  minimumNoticeMinutes?: number;
+  isActive: boolean;
+}
+
 interface EventsClientProps {
-  initialEvents: any[];
+  initialEvents: EventItem[];
 }
 
 export function EventsClient({ initialEvents }: EventsClientProps) {
   const router = useRouter();
-  const [events, setEvents] = useState(initialEvents);
+  const [deletedIds, setDeletedIds] = useState<string[]>([]);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const events = initialEvents.filter((e) => !deletedIds.includes(e._id));
 
   const handleDelete = async (id: string) => {
     try {
       setDeletingId(id);
       await deleteEvent(id);
-      setEvents(events.filter((event) => event._id !== id));
+      setDeletedIds((prev) => [...prev, id]);
       toast.success("Event deleted successfully");
       router.refresh();
-    } catch (error) {
+    } catch {
       toast.error("Failed to delete event");
     } finally {
       setDeletingId(null);
@@ -33,7 +47,7 @@ export function EventsClient({ initialEvents }: EventsClientProps) {
 
   return (
     <div className="container mx-auto py-10 px-4 sm:px-6 lg:px-8 bg-blue-100">
-      <div className="flex justify-between items-center mb-8">
+      <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
         <div>
           <h1 className="text-3xl font-bold">Services</h1>
           <p className="text-muted-foreground mt-2">

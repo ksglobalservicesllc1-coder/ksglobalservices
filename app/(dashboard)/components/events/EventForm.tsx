@@ -37,10 +37,15 @@ export function EventForm({
   onSubmit,
   isSubmitting,
 }: EventFormProps) {
+  const defaultCategory =
+    initialData?.name && EVENTS_CATEGORIES.includes(initialData.name)
+      ? initialData.name
+      : EVENTS_CATEGORIES[0];
+
   const form = useForm<EventFormData>({
     resolver: zodResolver(eventSchema),
     defaultValues: {
-      name: initialData?.name ?? "Immigration & USCIS Support",
+      name: defaultCategory,
       description: initialData?.description ?? "",
       isFree: initialData?.isFree ?? false,
       price: initialData?.price ?? 0,
@@ -99,10 +104,10 @@ export function EventForm({
                   <FormLabel>Category</FormLabel>
                   <Select
                     onValueChange={field.onChange}
-                    defaultValue={field.value}
+                    value={field.value}
                   >
                     <FormControl>
-                      <SelectTrigger className="bg-background">
+                      <SelectTrigger className="w-full bg-background">
                         <SelectValue placeholder="Select type" />
                       </SelectTrigger>
                     </FormControl>
@@ -114,6 +119,7 @@ export function EventForm({
                       ))}
                     </SelectContent>
                   </Select>
+                  <FormMessage />
                 </FormItem>
               )}
             />
@@ -131,6 +137,7 @@ export function EventForm({
                       {...field}
                     />
                   </FormControl>
+                  <FormMessage />
                 </FormItem>
               )}
             />
@@ -186,7 +193,7 @@ export function EventForm({
               )}
             />
 
-            <div className="grid grid-cols-3 gap-3 p-3 rounded-lg bg-muted/20 border border-dashed">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-lg bg-muted/20 border border-dashed">
               <FormField
                 control={form.control}
                 name="durationMinutes"

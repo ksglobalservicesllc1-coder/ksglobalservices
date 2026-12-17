@@ -12,6 +12,7 @@ import {
   SidebarMenuSub,
   SidebarMenuSubItem,
   SidebarMenuSubButton,
+  useSidebar,
 } from "@/components/ui/sidebar";
 
 import {
@@ -27,49 +28,23 @@ import {
   CalendarDays,
   UserRoundCog,
   ChevronRight,
-  ClipboardPen,
-  UserCheck,
-  Calculator,
-  Stamp,
-  Briefcase,
-  Languages,
 } from "lucide-react";
 
 import { authClient } from "@/lib/auth/auth-client";
 
-const FORM_CATEGORIES = [
-  {
-    title: "Immigration & USCIS Support",
-    icon: <UserCheck className="size-4 shrink-0" />,
-  },
-  {
-    title: "Tax & Financial Services",
-    icon: <Calculator className="size-4 shrink-0" />,
-  },
-  {
-    title: "Notary & Document Services",
-    icon: <Stamp className="size-4 shrink-0" />,
-  },
-  {
-    title: "Business & Administrative Services",
-    icon: <Briefcase className="size-4 shrink-0" />,
-  },
-  {
-    title: "Translation & Language Services",
-    icon: <Languages className="size-4 shrink-0" />,
-  },
-];
-
 export function NavMain() {
   const pathname = usePathname();
   const { data: session, isPending } = authClient.useSession();
+  const { isMobile, setOpenMobile } = useSidebar();
 
   const role = session?.user?.role;
 
-  const createSlug = (text: string) =>
-    text.replace(/&/g, "").replace(/\s+/g, "-").toLowerCase();
+  const handleNavClick = () => {
+    if (isMobile) {
+      setOpenMobile(false);
+    }
+  };
 
-  // Updated getClass to handle active hover states
   const getClass = (path: string) => {
     const isActive = pathname === path;
     return `transition-colors duration-200 ${
@@ -88,7 +63,7 @@ export function NavMain() {
           {/* OVERVIEW */}
           <SidebarMenuItem>
             <SidebarMenuButton asChild className={getClass("/dashboard")}>
-              <Link href="/dashboard">
+              <Link href="/dashboard" onClick={handleNavClick}>
                 <Home />
                 <span>Overview</span>
               </Link>
@@ -103,7 +78,7 @@ export function NavMain() {
                   asChild
                   className={getClass("/admin/events")}
                 >
-                  <Link href="/admin/events">
+                  <Link href="/admin/events" onClick={handleNavClick}>
                     <CalendarPlus />
                     <span>Services</span>
                   </Link>
@@ -115,7 +90,7 @@ export function NavMain() {
                   asChild
                   className={getClass("/admin/schedule")}
                 >
-                  <Link href="/admin/schedule">
+                  <Link href="/admin/schedule" onClick={handleNavClick}>
                     <CalendarDays />
                     <span>Schedule</span>
                   </Link>
@@ -123,12 +98,18 @@ export function NavMain() {
               </SidebarMenuItem>
 
               {/* COLLAPSIBLE BOOKINGS */}
-              <Collapsible asChild className="group/collapsible">
+              <Collapsible
+                asChild
+                defaultOpen={
+                  pathname === "/admin/bookings" ||
+                  pathname === "/admin/all-bookings"
+                }
+                className="group/collapsible"
+              >
                 <SidebarMenuItem>
                   <CollapsibleTrigger asChild>
                     <SidebarMenuButton
                       tooltip="Bookings"
-                      // We keep the trigger gray on hover, or use getClass if you want it blue when a child is active
                       className="transition-colors duration-200"
                     >
                       <Timer />
@@ -143,7 +124,10 @@ export function NavMain() {
                           asChild
                           className={getClass("/admin/bookings")}
                         >
-                          <Link href="/admin/bookings">
+                          <Link
+                            href="/admin/bookings"
+                            onClick={handleNavClick}
+                          >
                             <span>My Bookings</span>
                           </Link>
                         </SidebarMenuSubButton>
@@ -154,7 +138,10 @@ export function NavMain() {
                             asChild
                             className={getClass("/admin/all-bookings")}
                           >
-                            <Link href="/admin/all-bookings">
+                            <Link
+                              href="/admin/all-bookings"
+                              onClick={handleNavClick}
+                            >
                               <span>All Bookings</span>
                             </Link>
                           </SidebarMenuSubButton>
@@ -164,47 +151,6 @@ export function NavMain() {
                   </CollapsibleContent>
                 </SidebarMenuItem>
               </Collapsible>
-
-              {/* COLLAPSIBLE SUBMISSIONS
-              {role === "super-admin" && (
-                <Collapsible asChild className="group/collapsible">
-                  <SidebarMenuItem>
-                    <CollapsibleTrigger asChild>
-                      <SidebarMenuButton
-                        tooltip="Forms"
-                        className="transition-colors duration-200"
-                      >
-                        <ClipboardPen />
-                        <span>Submissions</span>
-                        <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-                      </SidebarMenuButton>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent>
-                      <SidebarMenuSub>
-                        {FORM_CATEGORIES.map((category) => {
-                          const url = `/admin/submissions/${createSlug(category.title)}`;
-                          return (
-                            <SidebarMenuSubItem key={category.title}>
-                              <SidebarMenuSubButton
-                                asChild
-                                className={getClass(url)}
-                              >
-                                <Link
-                                  href={url}
-                                  className="flex items-center gap-2"
-                                >
-                                  {category.icon}
-                                  <span>{category.title}</span>
-                                </Link>
-                              </SidebarMenuSubButton>
-                            </SidebarMenuSubItem>
-                          );
-                        })}
-                      </SidebarMenuSub>
-                    </CollapsibleContent>
-                  </SidebarMenuItem>
-                </Collapsible>
-              )} */}
             </>
           )}
 
@@ -215,7 +161,7 @@ export function NavMain() {
                 asChild
                 className={getClass("/client/bookings")}
               >
-                <Link href="/client/bookings">
+                <Link href="/client/bookings" onClick={handleNavClick}>
                   <Timer />
                   <span>My Bookings</span>
                 </Link>
@@ -230,7 +176,7 @@ export function NavMain() {
                 asChild
                 className={getClass("/admin/manageAdmin")}
               >
-                <Link href="/admin/manageAdmin">
+                <Link href="/admin/manageAdmin" onClick={handleNavClick}>
                   <UserRoundCog />
                   <span>Manage Team</span>
                 </Link>

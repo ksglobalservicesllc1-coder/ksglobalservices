@@ -19,6 +19,7 @@ import {
 import { TimeSlotForm } from "./TimeSlotForm";
 
 interface TimeSlot {
+  _id?: string;
   startTime: string;
   endTime: string;
   isEnabled: boolean;
@@ -27,10 +28,18 @@ interface TimeSlot {
 interface DayScheduleGridProps {
   dayOfWeek: string;
   timeSlots: TimeSlot[];
-  onAddSlot: (timeSlot: Omit<TimeSlot, 'isEnabled'> & { isEnabled: boolean }) => Promise<void>;
-  onUpdateSlot: (index: number, timeSlot: TimeSlot) => Promise<void>;
-  onRemoveSlot: (index: number) => Promise<void>;
-  onToggleSlot: (index: number, isEnabled: boolean) => Promise<void>;
+  onAddSlot: (
+    timeSlot: Omit<TimeSlot, "isEnabled"> & { isEnabled: boolean },
+  ) => Promise<boolean>;
+  onUpdateSlot: (
+    slotIdOrIndex: string | number,
+    timeSlot: TimeSlot,
+  ) => Promise<boolean>;
+  onRemoveSlot: (slotIdOrIndex: string | number) => Promise<void>;
+  onToggleSlot: (
+    slotIdOrIndex: string | number,
+    isEnabled: boolean,
+  ) => Promise<void>;
   isLoading: boolean;
 }
 
@@ -44,37 +53,47 @@ export function DayScheduleGrid({
   isLoading,
 }: DayScheduleGridProps) {
   const [showAddForm, setShowAddForm] = useState(false);
-  const [editingSlot, setEditingSlot] = useState<{ index: number; slot: TimeSlot } | null>(null);
-  const [deleteIndex, setDeleteIndex] = useState<number | null>(null);
+  const [editingSlot, setEditingSlot] = useState<{
+    targetKey: string | number;
+    slot: TimeSlot;
+  } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<string | number | null>(
+    null,
+  );
 
-  // In DayScheduleGrid.tsx, update the handleAddSlot function
-const handleAddSlot = async (data: TimeSlot) => {
-  // Ensure all required fields are present
-  const slotData = {
-    startTime: data.startTime,
-    endTime: data.endTime,
-    isEnabled: data.isEnabled !== undefined ? data.isEnabled : true,
+  const handleAddSlot = async (data: TimeSlot) => {
+    const slotData = {
+      startTime: data.startTime,
+      endTime: data.endTime,
+      isEnabled: data.isEnabled !== undefined ? data.isEnabled : true,
+    };
+    const success = await onAddSlot(slotData);
+    if (success !== false) {
+      setShowAddForm(false);
+    }
+    return success;
   };
-  await onAddSlot(slotData);
-  setShowAddForm(false);
-};
 
   const handleUpdateSlot = async (data: TimeSlot) => {
     if (editingSlot) {
-      await onUpdateSlot(editingSlot.index, data);
-      setEditingSlot(null);
+      const success = await onUpdateSlot(editingSlot.targetKey, data);
+      if (success !== false) {
+        setEditingSlot(null);
+      }
+      return success;
     }
+    return false;
   };
 
   const handleDelete = async () => {
-    if (deleteIndex !== null) {
-      await onRemoveSlot(deleteIndex);
-      setDeleteIndex(null);
+    if (deleteTarget !== null) {
+      await onRemoveSlot(deleteTarget);
+      setDeleteTarget(null);
     }
   };
 
   const formatTimeRange = (start: string, end: string) => {
-    return `${start} ${end}`;
+    return `${start} - ${end}`;
   };
 
   return (
@@ -92,25 +111,30 @@ const handleAddSlot = async (data: TimeSlot) => {
         </Button>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col">
-        
-          {timeSlots.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center text-center text-muted-foreground">
-              <Clock className="h-12 w-12 mb-2 opacity-50" />
-              <p className="text-sm">No time slots added</p>
-              <p className="text-xs">Click "Add Slot" to set your availability</p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {timeSlots.map((slot, index) => (
+        {timeSlots.length === 0 ? (
+          <div className="flex flex-1 flex-col items-center justify-center text-center text-muted-foreground">
+            <Clock className="h-12 w-12 mb-2 opacity-50" />
+            <p className="text-sm">No time slots added</p>
+            <p className="text-xs">
+              Click &quot;Add Slot&quot; to set your availability
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {timeSlots.map((slot, index) => {
+              const targetKey = slot._id ?? index;
+              return (
                 <div
-                  key={index}
-                  className={`flex items-center justify-between p-3 rounded-lg border ${
+                  key={targetKey}
+                  className={`flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg border ${
                     !slot.isEnabled ? "bg-muted/50" : ""
                   }`}
                 >
-                  <div className="flex-1">
-                    <div className="flex items-center space-x-2">
-                      <span className={`font-medium ${!slot.isEnabled ? "line-through text-muted-foreground" : ""}`}>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`font-medium ${!slot.isEnabled ? "line-through text-muted-foreground" : ""}`}
+                      >
                         {formatTimeRange(slot.startTime, slot.endTime)}
                       </span>
                       {slot.isEnabled ? (
@@ -122,11 +146,11 @@ const handleAddSlot = async (data: TimeSlot) => {
                       )}
                     </div>
                   </div>
-                  <div className="flex space-x-1">
+                  <div className="flex shrink-0 space-x-1">
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => onToggleSlot(index, !slot.isEnabled)}
+                      onClick={() => onToggleSlot(targetKey, !slot.isEnabled)}
                       disabled={isLoading}
                       title={slot.isEnabled ? "Disable" : "Enable"}
                     >
@@ -139,7 +163,7 @@ const handleAddSlot = async (data: TimeSlot) => {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => setEditingSlot({ index, slot })}
+                      onClick={() => setEditingSlot({ targetKey, slot })}
                       disabled={isLoading}
                       title="Edit"
                     >
@@ -148,7 +172,7 @@ const handleAddSlot = async (data: TimeSlot) => {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => setDeleteIndex(index)}
+                      onClick={() => setDeleteTarget(targetKey)}
                       disabled={isLoading}
                       title="Remove"
                       className="text-red-500 hover:text-red-600"
@@ -157,19 +181,21 @@ const handleAddSlot = async (data: TimeSlot) => {
                     </Button>
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-        
+              );
+            })}
+          </div>
+        )}
       </CardContent>
 
       {/* Add Time Slot Dialog */}
       {showAddForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="w-full max-w-md mx-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto">
+          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="bg-background rounded-lg shadow-lg">
               <div className="flex justify-between items-center p-4 border-b">
-                <h3 className="text-lg font-semibold">Add Time Slot - {dayOfWeek}</h3>
+                <h3 className="text-lg font-semibold">
+                  Add Time Slot - {dayOfWeek}
+                </h3>
                 <Button
                   variant="ghost"
                   size="sm"
@@ -193,11 +219,13 @@ const handleAddSlot = async (data: TimeSlot) => {
 
       {/* Edit Time Slot Dialog */}
       {editingSlot && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="w-full max-w-md mx-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto">
+          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="bg-background rounded-lg shadow-lg">
               <div className="flex justify-between items-center p-4 border-b">
-                <h3 className="text-lg font-semibold">Edit Time Slot - {dayOfWeek}</h3>
+                <h3 className="text-lg font-semibold">
+                  Edit Time Slot - {dayOfWeek}
+                </h3>
                 <Button
                   variant="ghost"
                   size="sm"
@@ -221,12 +249,16 @@ const handleAddSlot = async (data: TimeSlot) => {
       )}
 
       {/* Delete Confirmation Dialog */}
-      <AlertDialog open={deleteIndex !== null} onOpenChange={() => setDeleteIndex(null)}>
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={() => setDeleteTarget(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Remove Time Slot</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to remove this time slot? This action cannot be undone.
+              Are you sure you want to remove this time slot? This action cannot
+              be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -19,9 +19,9 @@ import {
   ChevronDown,
   Info,
   X,
-  ShieldPlus,
   BriefcaseBusiness,
 } from "lucide-react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth/auth-client";
 import { useEffect, useState, useRef, useCallback } from "react";
@@ -52,18 +52,23 @@ function DesktopDropdown({ item }: { item: MenuItem }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLLIElement>(null);
 
-  // Close on outside click / touch
+  // Close on outside click / touch or Escape
   useEffect(() => {
     const handler = (e: MouseEvent | TouchEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) {
         setOpen(false);
       }
     };
+    const keyHandler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
     document.addEventListener("mousedown", handler);
     document.addEventListener("touchstart", handler);
+    document.addEventListener("keydown", keyHandler);
     return () => {
       document.removeEventListener("mousedown", handler);
       document.removeEventListener("touchstart", handler);
+      document.removeEventListener("keydown", keyHandler);
     };
   }, []);
 
@@ -83,6 +88,7 @@ function DesktopDropdown({ item }: { item: MenuItem }) {
   return (
     <li ref={ref} className="relative">
       <button
+        type="button"
         onClick={() => setOpen((v) => !v)}
         className={cn(
           "flex items-center gap-1 px-4 py-2 text-sm font-semibold rounded-lg transition-colors",
@@ -166,6 +172,7 @@ function DesktopSubItem({
   return (
     <div ref={ref} className="relative">
       <button
+        type="button"
         onClick={handleToggle}
         className={cn(
           "flex items-center justify-between gap-3 w-full p-3 rounded-lg transition-colors text-left",
@@ -224,6 +231,13 @@ function DesktopSubItem({
 }
 
 // ─── Main Navbar ────────────────────────────────────────────────────────────
+
+interface NavbarUser {
+  id?: string;
+  name?: string | null;
+  email?: string | null;
+  image?: string | null;
+}
 
 const Navbar = ({
   logo = { url: "/", src: "/logo.png", alt: "logo" },
@@ -370,12 +384,13 @@ const Navbar = ({
   },
 }: NavbarProps) => {
   const router = useRouter();
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<NavbarUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [openMobileMenus, setOpenMobileMenus] = useState<string[]>([]);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
+  const closeMenuTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const toggleMobileMenu = (title: string) => {
     setOpenMobileMenus((prev) =>
@@ -383,29 +398,67 @@ const Navbar = ({
     );
   };
 
-  const closeMobileMenu = () => {
+  const closeMobileMenu = useCallback(() => {
     setIsMobileMenuOpen(false);
-    setTimeout(() => setOpenMobileMenus([]), 300);
-  };
+    if (closeMenuTimerRef.current) {
+      clearTimeout(closeMenuTimerRef.current);
+    }
+    closeMenuTimerRef.current = setTimeout(() => {
+      setOpenMobileMenus([]);
+      closeMenuTimerRef.current = null;
+    }, 300);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (closeMenuTimerRef.current) {
+        clearTimeout(closeMenuTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 10);
-    window.addEventListener("scroll", handleScroll);
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
   useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth >= 1280) {
+        setIsMobileMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        closeMobileMenu();
+      }
+    };
+    window.addEventListener("resize", handleResize);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("resize", handleResize);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [closeMobileMenu]);
+
+  useEffect(() => {
+    let isMounted = true;
     const checkAuth = async () => {
       try {
         const session = await authClient.getSession();
-        if (session?.data?.user) setUser(session.data.user);
+        if (isMounted && session?.data?.user) setUser(session.data.user);
       } catch (error) {
         console.error("Auth check failed:", error);
       } finally {
-        setIsLoading(false);
+        if (isMounted) setIsLoading(false);
       }
     };
     checkAuth();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -453,9 +506,12 @@ const Navbar = ({
           {/* Logo */}
           <div className="flex items-center">
             <Link href={logo.url} className="flex items-center gap-2">
-              <img
+              <Image
                 src={logo.src}
-                className="w-24 md:w-32 transition-all"
+                width={128}
+                height={40}
+                loading="eager"
+                className="w-24 md:w-32 h-auto transition-all"
                 alt={logo.alt}
               />
             </Link>
@@ -502,7 +558,14 @@ const Navbar = ({
           {/* Mobile Menu Button — visible below xl */}
           <div className="xl:hidden flex items-center justify-end">
             <button
-              onClick={() => setIsMobileMenuOpen(true)}
+              type="button"
+              onClick={() => {
+                if (closeMenuTimerRef.current) {
+                  clearTimeout(closeMenuTimerRef.current);
+                  closeMenuTimerRef.current = null;
+                }
+                setIsMobileMenuOpen(true);
+              }}
               className="p-2 text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200 transition-colors"
               aria-label="Open menu"
             >
@@ -533,16 +596,17 @@ const Navbar = ({
       >
         <div className="flex flex-col h-full">
           <div className="flex items-center justify-between p-5 border-b">
-            <img
-              src={logo.src}
-              className="w-20"
-              alt={logo.alt}
-              onClick={() => {
-                router.push("/");
-                closeMobileMenu();
-              }}
-            />
+            <Link href={logo.url} onClick={closeMobileMenu}>
+              <Image
+                src={logo.src}
+                width={128}
+                height={40}
+                className="w-20 h-auto"
+                alt={logo.alt}
+              />
+            </Link>
             <button
+              type="button"
               onClick={closeMobileMenu}
               className="p-2 text-slate-400 bg-slate-50 rounded-full hover:bg-slate-100 transition-colors"
               aria-label="Close menu"
@@ -558,6 +622,7 @@ const Navbar = ({
                   {item.items ? (
                     <div className="space-y-1">
                       <button
+                        type="button"
                         onClick={() => toggleMobileMenu(item.title)}
                         className={cn(
                           "flex items-center justify-between w-full p-3.5 rounded-xl transition-all",
@@ -590,6 +655,7 @@ const Navbar = ({
                               {subItem.items ? (
                                 <div className="rounded-xl border border-blue-100/50 bg-slate-50/50 overflow-hidden my-1">
                                   <button
+                                    type="button"
                                     onClick={() =>
                                       toggleMobileMenu(subItem.title)
                                     }
@@ -679,6 +745,7 @@ const Navbar = ({
             {user ? (
               <div className="grid grid-cols-1 gap-3">
                 <button
+                  type="button"
                   onClick={() => {
                     router.push("/dashboard");
                     closeMobileMenu();
@@ -688,6 +755,7 @@ const Navbar = ({
                   <LayoutDashboard className="size-5 text-blue-500" /> Dashboard
                 </button>
                 <button
+                  type="button"
                   onClick={handleLogout}
                   className="flex items-center justify-center gap-2 w-full p-3.5 bg-red-50 text-red-600 rounded-xl font-bold hover:bg-red-100 transition-colors"
                 >
@@ -727,7 +795,7 @@ function UserMenu({
   router,
   handleLogout,
 }: {
-  user: any;
+  user: NavbarUser;
   getInitials: (name: string) => string;
   router: ReturnType<typeof useRouter>;
   handleLogout: () => void;
@@ -740,20 +808,27 @@ function UserMenu({
       if (ref.current && !ref.current.contains(e.target as Node))
         setOpen(false);
     };
+    const keyHandler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
     document.addEventListener("mousedown", handler);
     document.addEventListener("touchstart", handler);
+    document.addEventListener("keydown", keyHandler);
     return () => {
       document.removeEventListener("mousedown", handler);
       document.removeEventListener("touchstart", handler);
+      document.removeEventListener("keydown", keyHandler);
     };
   }, []);
 
   return (
     <div ref={ref} className="relative">
       <button
+        type="button"
         onClick={() => setOpen((v) => !v)}
         className="flex items-center gap-2 p-1 rounded-full hover:bg-slate-100 transition-colors"
         aria-expanded={open}
+        aria-label="User menu"
       >
         <div className="h-9 w-9 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 font-bold text-sm overflow-hidden">
           {user?.image ? (
@@ -763,7 +838,7 @@ function UserMenu({
               className="h-full w-full object-cover object-top"
             />
           ) : (
-            getInitials(user?.name || user?.email)
+            getInitials(user?.name || user?.email || "")
           )}
         </div>
       </button>
@@ -772,6 +847,7 @@ function UserMenu({
         <div className="absolute right-0 top-full pt-2 z-50">
           <div className="w-48 bg-white rounded-xl shadow-xl border border-slate-100 p-1">
             <button
+              type="button"
               onClick={() => {
                 router.push("/dashboard");
                 setOpen(false);
@@ -782,6 +858,7 @@ function UserMenu({
             </button>
             <hr className="my-1 border-slate-100" />
             <button
+              type="button"
               onClick={() => {
                 handleLogout();
                 setOpen(false);

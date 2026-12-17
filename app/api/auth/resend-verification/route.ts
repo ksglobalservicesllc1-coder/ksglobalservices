@@ -1,34 +1,47 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { auth } from "@/lib/auth/auth";
+
+const resendVerificationSchema = z.object({
+  email: z.string().trim().email("Please provide a valid email address"),
+});
 
 export async function POST(request: Request) {
   try {
-    // Parse the email from request body
-    const body = await request.json();
-    const { email } = body;
-
-    if (!email) {
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
       return NextResponse.json(
-        { success: false, message: "Email is required" },
+        { success: false, message: "Invalid request payload" },
         { status: 400 },
       );
     }
 
-    // Call Better Auth to resend verification email
+    const parsed = resendVerificationSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: parsed.error.issues[0]?.message || "Email is required",
+        },
+        { status: 400 },
+      );
+    }
+
     await auth.api.sendVerificationEmail({
       body: {
-        email,
-        callbackURL: `${process.env.NEXT_PUBLIC_APP_URL}/verify-email`,
+        email: parsed.data.email,
+        callbackURL: `${process.env.NEXT_PUBLIC_APP_URL}/auth/verified-email`,
       },
     });
 
-    // Respond with success
     return NextResponse.json({ success: true });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Resend verification error:", error);
 
     return NextResponse.json(
-      { success: false, message: error?.message || "Internal Server Error" },
+      { success: false, message: "Failed to resend verification email" },
       { status: 500 },
     );
   }

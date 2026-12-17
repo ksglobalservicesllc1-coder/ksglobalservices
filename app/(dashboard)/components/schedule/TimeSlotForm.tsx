@@ -2,7 +2,7 @@
 
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Clock, X } from "lucide-react";
+import { Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -15,16 +15,24 @@ import {
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent } from "@/components/ui/card";
-import { timeSlotSchema, TimeSlotFormValues } from "@/lib/schemas/timeSlot.schema";
+import {
+  timeSlotSchema,
+  TimeSlotFormValues,
+} from "@/lib/schemas/timeSlot.schema";
 
 interface TimeSlotFormProps {
-  onSubmit: (data: TimeSlotFormValues) => Promise<void>;
+  onSubmit: (data: TimeSlotFormValues) => Promise<boolean | void>;
   onCancel?: () => void;
   initialData?: TimeSlotFormValues;
   isLoading: boolean;
 }
 
-export function TimeSlotForm({ onSubmit, onCancel, initialData, isLoading }: TimeSlotFormProps) {
+export function TimeSlotForm({
+  onSubmit,
+  onCancel,
+  initialData,
+  isLoading,
+}: TimeSlotFormProps) {
   const form = useForm<TimeSlotFormValues>({
     resolver: zodResolver(timeSlotSchema),
     defaultValues: initialData || {
@@ -35,9 +43,8 @@ export function TimeSlotForm({ onSubmit, onCancel, initialData, isLoading }: Tim
   });
 
   const handleSubmit = async (data: TimeSlotFormValues) => {
-    console.log("Submitting time slot data:", data);
-    await onSubmit(data);
-    if (!initialData) {
+    const success = await onSubmit(data);
+    if (!initialData && success !== false) {
       form.reset({
         startTime: "09:00",
         endTime: "17:00",
@@ -50,8 +57,11 @@ export function TimeSlotForm({ onSubmit, onCancel, initialData, isLoading }: Tim
     <Card className="border-2">
       <CardContent className="pt-6">
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+          <form
+            onSubmit={form.handleSubmit(handleSubmit)}
+            className="space-y-4"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField
                 control={form.control}
                 name="startTime"
@@ -61,11 +71,7 @@ export function TimeSlotForm({ onSubmit, onCancel, initialData, isLoading }: Tim
                     <FormControl>
                       <div className="relative">
                         <Clock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input
-                          type="time"
-                          className="pl-9"
-                          {...field}
-                        />
+                        <Input type="time" className="pl-9" {...field} />
                       </div>
                     </FormControl>
                     <FormMessage />
@@ -82,11 +88,7 @@ export function TimeSlotForm({ onSubmit, onCancel, initialData, isLoading }: Tim
                     <FormControl>
                       <div className="relative">
                         <Clock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input
-                          type="time"
-                          className="pl-9"
-                          {...field}
-                        />
+                        <Input type="time" className="pl-9" {...field} />
                       </div>
                     </FormControl>
                     <FormMessage />
@@ -101,7 +103,9 @@ export function TimeSlotForm({ onSubmit, onCancel, initialData, isLoading }: Tim
               render={({ field }) => (
                 <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
                   <div className="space-y-0.5">
-                    <FormLabel className="text-sm">Enable this time slot</FormLabel>
+                    <FormLabel className="text-sm">
+                      Enable this time slot
+                    </FormLabel>
                   </div>
                   <FormControl>
                     <Switch
@@ -113,7 +117,7 @@ export function TimeSlotForm({ onSubmit, onCancel, initialData, isLoading }: Tim
               )}
             />
 
-            <div className="flex justify-end space-x-2 pt-2">
+            <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2">
               {onCancel && (
                 <Button
                   type="button"

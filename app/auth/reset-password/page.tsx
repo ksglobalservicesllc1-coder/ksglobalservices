@@ -66,7 +66,7 @@ function ResetPasswordForm() {
 
       toast.success("Password reset successful! Redirecting to login...");
       router.push("/auth/sign-in");
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Reset password error:", err);
       toast.error("An unexpected error occurred");
     } finally {
@@ -84,7 +84,7 @@ function ResetPasswordForm() {
         </p>
         <Button
           variant="outline"
-          onClick={() => router.push("/forgot-password")}
+          onClick={() => router.push("/auth/forgot-password")}
         >
           Back to Forgot Password
         </Button>

@@ -1,5 +1,4 @@
-"use client";
-
+import Image from "next/image";
 import Link from "next/link";
 import { FiFacebook } from "react-icons/fi";
 import { FaInstagram } from "react-icons/fa";
@@ -16,9 +15,11 @@ export const Footer = () => {
           {/* Brand */}
           <div className="flex flex-col gap-4 items-center text-center md:items-start md:text-left max-w-xs">
             <Link href="/" className="flex items-center gap-2">
-              <img
+              <Image
                 src="/logo.png"
-                alt="logo"
+                alt="KS Global Services logo"
+                width={128}
+                height={36}
                 className="h-9 w-auto object-contain"
               />
             </Link>
@@ -30,20 +31,24 @@ export const Footer = () => {
             </p>
 
             <div className="flex items-center gap-4 mt-2">
-              <Link
+              <a
                 target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram"
                 href="https://www.instagram.com/kingson_ksa?igsh=MWRocjUwdzBqeDA2dw%3D%3D&utm_source=qr"
                 className="text-gray-900 hover:text-blue-500 transition-colors"
               >
                 <FaInstagram className="size-5" />
-              </Link>
-              <Link
+              </a>
+              <a
                 target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Facebook"
                 href="https://www.facebook.com/share/1B2bGGQBpW/?mibextid=wwXIfr"
                 className="text-gray-900 hover:text-blue-500 transition-colors"
               >
                 <FiFacebook className="size-5" />
-              </Link>
+              </a>
             </div>
           </div>
 
@@ -79,27 +84,35 @@ export const Footer = () => {
               Support
             </h3>
 
-            <ul className="flex flex-col items-center md:items-start gap-4 text-sm">
-              <li className="hover:text-blue-500 transition-colors">
-                <span className="flex items-center gap-2">
-                  <LuPhoneCall className="size-5" />
-                  <span>+1(407)325-4909</span>
-                </span>
-              </li>
+            <address className="not-italic">
+              <ul className="flex flex-col items-center md:items-start gap-4 text-sm">
+                <li className="hover:text-blue-500 transition-colors">
+                  <a
+                    href="tel:+14073254909"
+                    className="flex items-center gap-2"
+                  >
+                    <LuPhoneCall className="size-5" />
+                    <span>+1(407)325-4909</span>
+                  </a>
+                </li>
 
-              <li className="hover:text-blue-500 transition-colors break-all">
-                <span className="flex items-center gap-2">
-                  <MdOutlineMail className="size-5" />
-                  <span>Ksglobalservicesllc1@gmail.com</span>
-                </span>
-              </li>
-               <li className="hover:text-blue-500 transition-colors break-all">
-                <span className="flex items-start gap-2">
-                  <IoLocationOutline className="size-5" />
-                  <span>8421 S Orange Blossom trl 108, Orlando, fl 32809</span>
-                </span>
-              </li>
-            </ul>
+                <li className="hover:text-blue-500 transition-colors break-all">
+                  <a
+                    href="mailto:Ksglobalservicesllc1@gmail.com"
+                    className="flex items-center gap-2"
+                  >
+                    <MdOutlineMail className="size-5" />
+                    <span>Ksglobalservicesllc1@gmail.com</span>
+                  </a>
+                </li>
+                <li className="hover:text-blue-500 transition-colors break-all">
+                  <span className="flex items-start gap-2">
+                    <IoLocationOutline className="size-5 shrink-0" />
+                    <span>8421 S Orange Blossom trl 108, Orlando, fl 32809</span>
+                  </span>
+                </li>
+              </ul>
+            </address>
           </div>
         </div>
 

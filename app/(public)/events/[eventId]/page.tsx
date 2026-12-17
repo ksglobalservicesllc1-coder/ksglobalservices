@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useEffect, useState, useCallback, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { Calendar } from "@/components/ui/calendar";
 import { getEventById } from "@/app/actions/public/eventActions";
 import { getAvailableDates } from "@/app/actions/public/getAvailableDatesActions";
@@ -24,13 +25,25 @@ import Link from "next/link";
 import { createBookingCheckout } from "@/app/actions/checkoutBooking";
 import { authClient } from "@/lib/auth/auth-client";
 
+interface EventDetailsData {
+  _id: string;
+  adminId: string;
+  name: string;
+  description?: string | null;
+  price: number;
+  isFree?: boolean;
+  durationMinutes: number;
+  hostRole?: string;
+}
+
 interface Props {
   params: Promise<{ eventId: string }>;
 }
 
 export default function EventDetails({ params }: Props) {
   const { eventId } = use(params);
-  const abortControllerRef = useRef<AbortController | null>(null);
+  const router = useRouter();
+  const requestIdRef = useRef(0);
 
   // --- Auth & Session ---
   const session = authClient.useSession();
@@ -38,7 +51,7 @@ export default function EventDetails({ params }: Props) {
 
   // --- Core State ---
   const [step, setStep] = useState(1);
-  const [event, setEvent] = useState<any>(null);
+  const [event, setEvent] = useState<EventDetailsData | null>(null);
   const [availableDates, setAvailableDates] = useState<Date[]>([]);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>();
   const [availableSlots, setAvailableSlots] = useState<AvailableSlot[]>([]);
@@ -50,17 +63,12 @@ export default function EventDetails({ params }: Props) {
   );
   const [phoneNumber, setPhoneNumber] = useState("");
 
-  // --- Logic Change: Determine UI based on Host Role ---
+  // --- Determine UI based on Host Role ---
   const hostIsSuperAdmin = event?.hostRole === "super-admin";
 
-  // Update default selection based on the Host's capabilities
   useEffect(() => {
     if (event) {
-      if (hostIsSuperAdmin) {
-        setConsultationType("video");
-      } else {
-        setConsultationType("phone");
-      }
+      setConsultationType(hostIsSuperAdmin ? "video" : "phone");
     }
   }, [event, hostIsSuperAdmin]);
 
@@ -76,21 +84,24 @@ export default function EventDetails({ params }: Props) {
       try {
         setLoading(true);
         const res = await getEventById(eventId);
-        if (!res.success) return setError(res.error || "Event not found");
+        if (!res.success || !res.data) {
+          setError(res.error || "Event not found");
+          return;
+        }
         setEvent(res.data);
 
         const dates = await getAvailableDates(
-          res.data?.adminId,
+          res.data.adminId,
           undefined,
           undefined,
           1,
         );
-        const localDates = dates.map((d: any) => {
+        const localDates = dates.map((d) => {
           const [year, month, day] = d.date.split("-").map(Number);
           return new Date(year, month - 1, day);
         });
         setAvailableDates(localDates);
-      } catch (err) {
+      } catch {
         setError("Failed to load details");
       } finally {
         setLoading(false);
@@ -103,30 +114,39 @@ export default function EventDetails({ params }: Props) {
   const fetchSlots = useCallback(
     async (date: Date) => {
       if (!event) return;
-      if (abortControllerRef.current) abortControllerRef.current.abort();
-      abortControllerRef.current = new AbortController();
+      const currentRequestId = ++requestIdRef.current;
 
       try {
         setSlotsLoading(true);
         setSelectedSlot(null);
-        const dateString = date.toISOString().split("T");
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, "0");
+        const d = String(date.getDate()).padStart(2, "0");
+        const dateString = `${y}-${m}-${d}`;
+
         const slots = await getAvailableSlots(
           event.adminId,
           event._id,
-          dateString[0],
+          dateString,
         );
 
+        if (requestIdRef.current !== currentRequestId) return;
+
         setAvailableSlots(
-          slots.map((s: any) => ({
+          slots.map((s) => ({
             ...s,
             startTime: new Date(s.startTime),
             endTime: new Date(s.endTime),
           })),
         );
-      } catch (err) {
-        setAvailableSlots([]);
+      } catch {
+        if (requestIdRef.current === currentRequestId) {
+          setAvailableSlots([]);
+        }
       } finally {
-        setSlotsLoading(false);
+        if (requestIdRef.current === currentRequestId) {
+          setSlotsLoading(false);
+        }
       }
     },
     [event],
@@ -140,13 +160,19 @@ export default function EventDetails({ params }: Props) {
   const handleFinalBooking = async () => {
     if (!selectedSlot || !event) return;
 
-    // Validation: Ensure video is only booked if host supports it
+    if (!currentUser) {
+      router.push(
+        `/auth/sign-in?callbackUrl=${encodeURIComponent(`/events/${eventId}`)}`,
+      );
+      return;
+    }
+
     if (consultationType === "video" && !hostIsSuperAdmin) {
       setError("Video consultations are not available for this professional.");
       return;
     }
 
-    if (consultationType === "phone" && !phoneNumber) {
+    if (consultationType === "phone" && !phoneNumber.trim()) {
       setError("Please provide a phone number for the call.");
       return;
     }
@@ -157,37 +183,59 @@ export default function EventDetails({ params }: Props) {
       const res = await createBookingCheckout({
         eventId: event._id,
         adminId: event.adminId,
-        userId: currentUser?.id || "",
         startTime: selectedSlot.startTime,
         endTime: selectedSlot.endTime,
         consultationType,
-        phoneNumber: consultationType === "phone" ? phoneNumber : undefined,
+        phoneNumber: consultationType === "phone" ? phoneNumber.trim() : undefined,
       });
       if (res?.isFree) {
-        // Free booking — go directly to success page
         window.location.href = `${window.location.origin}/booking/success?id=${res.bookingId}`;
       } else if (res?.checkoutUrl) {
         window.location.href = res.checkoutUrl;
       }
-    } catch (err) {
-      setError("Payment initialization failed. Please try again.");
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Payment initialization failed. Please try again.";
+      setError(message);
     } finally {
       setBookingLoading(false);
     }
   };
 
-  if (loading)
+  if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-blue-600" />
       </div>
     );
+  }
+
+  if (!event) {
+    return (
+      <div className="min-h-screen bg-slate-50/50 flex flex-col items-center justify-center px-6 text-center">
+        <p className="text-lg font-semibold text-slate-800 mb-4">
+          {error || "Consultation service not found."}
+        </p>
+        <Link
+          href="/#hero"
+          className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-700 text-white font-semibold hover:bg-blue-800 transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to Specialists
+        </Link>
+      </div>
+    );
+  }
+
+  const isFree = event?.isFree ?? event?.price === 0;
 
   return (
     <div className="min-h-screen bg-slate-50/50 pb-20">
       <nav className="max-w-7xl mx-auto px-6 py-6">
         <Link
-          href={`/events/admin/${event?.adminId}`}
+          href={`/events/admin/${event.adminId}`}
           className="inline-flex items-center text-sm font-medium text-slate-500 hover:text-blue-600 transition-all group"
         >
           <ArrowLeft className="w-4 h-4 mr-2 group-hover:-translate-x-1 transition-transform" />
@@ -195,7 +243,7 @@ export default function EventDetails({ params }: Props) {
         </Link>
       </nav>
 
-      <main className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Left Side: Summary Card */}
         <div className="lg:col-span-4 space-y-6">
           <div className="bg-white rounded-3xl p-8 shadow-sm border border-slate-200">
@@ -203,7 +251,7 @@ export default function EventDetails({ params }: Props) {
               Booking Consultation
             </span>
             <h1 className="text-3xl font-bold text-slate-900 mt-4 mb-6">
-              {event?.name}
+              {event.name}
             </h1>
 
             <div className="space-y-3 mb-8">
@@ -212,7 +260,7 @@ export default function EventDetails({ params }: Props) {
                   <Clock className="w-4 h-4" /> Duration
                 </span>
                 <span className="font-bold text-slate-900">
-                  {event?.durationMinutes}m
+                  {event.durationMinutes}m
                 </span>
               </div>
               <div className="flex justify-between p-3 rounded-2xl bg-slate-50 border border-slate-100 text-sm">
@@ -220,10 +268,10 @@ export default function EventDetails({ params }: Props) {
                   <CreditCard className="w-4 h-4" /> Price
                 </span>
                 <span className="font-bold text-slate-900">
-                  {event.isFree ?? event.price === 0 ? (
+                  {isFree ? (
                     <span className="text-emerald-600">Free</span>
                   ) : (
-                    `$${event?.price}`
+                    `$${event.price}`
                   )}
                 </span>
               </div>
@@ -294,38 +342,49 @@ export default function EventDetails({ params }: Props) {
                         </h3>
                         {slotsLoading ? (
                           <div className="grid grid-cols-2 gap-3 animate-pulse">
-                            {availableSlots.map((slot, i) => (
+                            {Array.from({ length: 6 }).map((_, i) => (
                               <div
                                 key={i}
                                 className="h-12 bg-slate-100 rounded-xl"
                               />
                             ))}
                           </div>
+                        ) : availableSlots.length === 0 ? (
+                          <p className="text-sm text-slate-500">
+                            No available time slots for this date.
+                          </p>
                         ) : (
                           <div className="grid grid-cols-2 gap-3">
-                            {availableSlots.map((slot, i) => (
-                              <button
-                                key={i}
-                                onClick={() => setSelectedSlot(slot)}
-                                className={`p-3 rounded-xl text-xs font-semibold border transition-all ${
-                                  selectedSlot?.startTime.getTime() ===
-                                  slot.startTime.getTime()
-                                    ? "bg-blue-600 border-blue-600 text-white shadow-md scale-105"
-                                    : "bg-white border-slate-200 text-slate-600 hover:bg-blue-50 hover:border-blue-200"
-                                }`}
-                              >
-                                {slot.startTime.toLocaleTimeString([], {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                })}
-                              </button>
-                            ))}
+                            {availableSlots.map((slot, i) => {
+                              const isSelected =
+                                selectedSlot?.startTime.getTime() ===
+                                slot.startTime.getTime();
+                              return (
+                                <button
+                                  type="button"
+                                  aria-pressed={isSelected}
+                                  key={i}
+                                  onClick={() => setSelectedSlot(slot)}
+                                  className={`p-3 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                                    isSelected
+                                      ? "bg-blue-600 border-blue-600 text-white shadow-md scale-105"
+                                      : "bg-white border-slate-200 text-slate-600 hover:bg-blue-50 hover:border-blue-200"
+                                  }`}
+                                >
+                                  {slot.startTime.toLocaleTimeString([], {
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  })}
+                                </button>
+                              );
+                            })}
                           </div>
                         )}
                         {selectedSlot && (
                           <button
+                            type="button"
                             onClick={() => setStep(2)}
-                            className="w-full py-4 bg-blue-700 text-white rounded-2xl font-bold flex items-center justify-center gap-2 hover:bg-blue-800 transition-all active:scale-95 shadow-lg shadow-blue-100"
+                            className="w-full py-4 bg-blue-700 text-white rounded-2xl font-bold flex items-center justify-center gap-2 hover:bg-blue-800 transition-all active:scale-95 shadow-lg shadow-blue-100 cursor-pointer"
                           >
                             Next Step <ChevronRight className="w-4 h-4" />
                           </button>
@@ -344,8 +403,9 @@ export default function EventDetails({ params }: Props) {
               ) : (
                 <div className="max-w-xl mx-auto animate-in slide-in-from-right-8 duration-500">
                   <button
+                    type="button"
                     onClick={() => setStep(1)}
-                    className="mb-6 text-sm text-slate-400 flex items-center gap-2 hover:text-blue-600"
+                    className="mb-6 text-sm text-slate-400 flex items-center gap-2 hover:text-blue-600 cursor-pointer"
                   >
                     <ArrowLeft className="w-4 h-4" /> Change time
                   </button>
@@ -361,11 +421,15 @@ export default function EventDetails({ params }: Props) {
                   <div
                     className={`grid gap-4 mb-8 ${hostIsSuperAdmin ? "grid-cols-1 sm:grid-cols-2" : "md:grid-cols-2 grid-cols-1"}`}
                   >
-                    {/* ONLY RENDER VIDEO OPTION IF HOST IS SUPER ADMIN */}
                     {hostIsSuperAdmin && (
                       <button
-                        onClick={() => setConsultationType("video")}
-                        className={`p-6 rounded-3xl border-2 text-left transition-all ${
+                        type="button"
+                        aria-pressed={consultationType === "video"}
+                        onClick={() => {
+                          setConsultationType("video");
+                          setError(null);
+                        }}
+                        className={`p-6 rounded-3xl border-2 text-left transition-all cursor-pointer ${
                           consultationType === "video"
                             ? "border-blue-600 bg-blue-50/50"
                             : "border-slate-100 hover:border-blue-200"
@@ -386,8 +450,13 @@ export default function EventDetails({ params }: Props) {
                     )}
 
                     <button
-                      onClick={() => setConsultationType("phone")}
-                      className={`p-6 rounded-3xl border-2 text-left transition-all ${
+                      type="button"
+                      aria-pressed={consultationType === "phone"}
+                      onClick={() => {
+                        setConsultationType("phone");
+                        setError(null);
+                      }}
+                      className={`p-6 rounded-3xl border-2 text-left transition-all cursor-pointer ${
                         consultationType === "phone"
                           ? "border-blue-600 bg-blue-50/50"
                           : "border-slate-100 hover:border-blue-200"
@@ -430,23 +499,24 @@ export default function EventDetails({ params }: Props) {
                   )}
 
                   <button
+                    type="button"
                     onClick={handleFinalBooking}
                     disabled={bookingLoading}
-                    className="w-full py-5 bg-blue-700 text-white rounded-2xl font-bold md:text-lg text-md flex items-center justify-center gap-3 hover:bg-blue-800 transition-all shadow-xl shadow-blue-100 disabled:opacity-50"
+                    className="w-full py-5 bg-blue-700 text-white rounded-2xl font-bold md:text-lg text-md flex items-center justify-center gap-3 hover:bg-blue-800 transition-all shadow-xl shadow-blue-100 disabled:opacity-50 cursor-pointer"
                   >
                     {bookingLoading
                       ? "Processing..."
-                      : event?.isFree ?? event?.price === 0
+                      : isFree
                         ? "Confirm Free Booking"
-                        : `Complete Booking — $${event?.price}`}
-                    {!event?.isFree && <CreditCard className="w-5 h-5" />}
+                        : `Complete Booking — $${event.price}`}
+                    {!isFree && <CreditCard className="w-5 h-5" />}
                   </button>
                 </div>
               )}
             </div>
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

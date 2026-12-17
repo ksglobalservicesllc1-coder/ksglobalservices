@@ -1,14 +1,15 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { toast } from "react-toastify";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import { signupSchema, SignUpType } from "@/lib/schemas/signup.schema";
 import { authClient } from "@/lib/auth/auth-client";
+import { getSafeCallbackUrl } from "@/lib/auth/safe-callback";
 
 import {
   Form,
@@ -25,31 +26,32 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 
 import { Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
 
-export default function Signup() {
+function SignupForm() {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const callbackUrl = getSafeCallbackUrl(searchParams.get("callbackUrl"));
+  const hasCustomCallback = Boolean(searchParams.get("callbackUrl"));
 
-  // 1.Add mounted state to prevent hydration mismatch
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // Prevent the user to access this page if they are already logged in
   useEffect(() => {
     const checkSession = async () => {
       const session = await authClient.getSession();
 
       if (session?.data?.user) {
-        router.push("/dashboard");
+        router.replace(callbackUrl);
       }
     };
 
     checkSession();
-  }, [router]);
+  }, [router, callbackUrl]);
 
   const form = useForm<SignUpType>({
     resolver: zodResolver(signupSchema),
@@ -63,11 +65,15 @@ export default function Signup() {
   const onSubmit = async (data: SignUpType) => {
     setLoading(true);
     try {
+      const verifiedCallbackUrl = hasCustomCallback
+        ? `/auth/verified-email?callbackUrl=${encodeURIComponent(callbackUrl)}`
+        : "/auth/verified-email";
+
       const response = await authClient.signUp.email({
         name: data.name,
         email: data.email,
         password: data.password,
-        callbackURL: "/auth/verified-email",
+        callbackURL: verifiedCallbackUrl,
       });
 
       if (response.data?.user) {
@@ -79,19 +85,20 @@ export default function Signup() {
 
         form.reset();
 
-        window.open("/auth/verify-email", "noopener,noreferrer");
+        router.push("/auth/verify-email");
       } else {
         toast.error(response.error?.message || "Failed to create account");
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(error);
-      toast.error(error?.response?.data?.message || "Failed to create account");
+      const message =
+        error instanceof Error ? error.message : "Failed to create account";
+      toast.error(message);
     } finally {
       setLoading(false);
     }
   };
 
-  // 2.Prevent rendering until the client has mounted
   if (!mounted) {
     return null;
   }
@@ -238,10 +245,11 @@ export default function Signup() {
                       try {
                         await authClient.signIn.social({
                           provider: "google",
-                          callbackURL: "/dashboard",
+                          callbackURL: callbackUrl,
                         });
                       } catch (error) {
-                        console.error("Google sign-in failed", error);
+                        console.error("Google sign-up failed", error);
+                        toast.error("Google sign-up failed. Please try again.");
                       }
                     }}
                   >
@@ -255,7 +263,11 @@ export default function Signup() {
               <p className="text-center text-xs text-gray-500 mt-1">
                 Already have an account?{" "}
                 <Link
-                  href="/auth/sign-in"
+                  href={
+                    hasCustomCallback
+                      ? `/auth/sign-in?callbackUrl=${encodeURIComponent(callbackUrl)}`
+                      : "/auth/sign-in"
+                  }
                   className="text-blue-600 hover:underline"
                 >
                   Sign In
@@ -266,5 +278,13 @@ export default function Signup() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+export default function Signup() {
+  return (
+    <Suspense fallback={null}>
+      <SignupForm />
+    </Suspense>
   );
 }

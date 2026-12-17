@@ -7,7 +7,7 @@ export interface IBooking extends Document {
   userId: mongoose.Types.ObjectId;
   startTime: Date;
   endTime: Date;
-  status: "pending" | "confirmed" | "expired";
+  status: "pending" | "confirmed" | "expired" | "conflict" | "cancelled";
   consultationType: "phone" | "video";
   phoneNumber?: string;
   zoomJoinUrl?: string;
@@ -29,7 +29,7 @@ const BookingSchema = new Schema<IBooking>(
     endTime: { type: Date, required: true },
     status: {
       type: String,
-      enum: ["pending", "confirmed", "expired"],
+      enum: ["pending", "confirmed", "expired", "conflict", "cancelled"],
       default: "pending",
     },
     consultationType: {
@@ -52,13 +52,57 @@ const BookingSchema = new Schema<IBooking>(
   { timestamps: true },
 );
 
-// expire after 5 minutes
+// Expire unpaid pending holds after 30 minutes
 BookingSchema.index(
   { createdAt: 1 },
   {
-    expireAfterSeconds: 300,
+    expireAfterSeconds: 1800,
     partialFilterExpression: { status: "pending" },
   },
+);
+
+// Optimize availability queries filtering by adminId, startTime range, and status
+BookingSchema.index(
+  { adminId: 1, startTime: 1, status: 1 },
+  { name: "booking_availability_idx" },
+);
+
+// Prevent double-booking for active holds (pending) and confirmed consultations
+BookingSchema.index(
+  { adminId: 1, startTime: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { status: { $in: ["confirmed", "pending"] } },
+    name: "unique_confirmed_slot_per_admin",
+  },
+);
+
+// Optimize client timeline queries filtering by userId and sorting by startTime with deterministic tie-breaker
+BookingSchema.index(
+  { userId: 1, startTime: -1, _id: -1 },
+  { name: "booking_user_timeline_past_idx" },
+);
+
+BookingSchema.index(
+  { userId: 1, startTime: 1, _id: 1 },
+  { name: "booking_user_timeline_upcoming_idx" },
+);
+
+// Optimize admin consultation timeline queries filtering by adminId and sorting by startTime with deterministic tie-breaker
+BookingSchema.index(
+  { adminId: 1, startTime: -1, _id: -1 },
+  { name: "booking_admin_timeline_past_idx" },
+);
+
+BookingSchema.index(
+  { adminId: 1, startTime: 1, _id: 1 },
+  { name: "booking_admin_timeline_upcoming_idx" },
+);
+
+// Optimize admin platform audit sorting by createdAt desc across all bookings with deterministic _id
+BookingSchema.index(
+  { createdAt: -1, _id: -1 },
+  { name: "booking_created_at_idx" },
 );
 
 export const Booking =

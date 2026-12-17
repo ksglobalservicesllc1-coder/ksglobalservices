@@ -5,7 +5,12 @@ export default function CallToAction() {
   const scrollToHero = () => {
     const heroSection = document.getElementById("hero");
     if (heroSection) {
-      heroSection.scrollIntoView({ behavior: "smooth" });
+      const prefersReducedMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      heroSection.scrollIntoView({
+        behavior: prefersReducedMotion ? "auto" : "smooth",
+      });
     }
   };
 
@@ -29,7 +34,8 @@ export default function CallToAction() {
         {/* High-End Button Style */}
         <div className="flex flex-col sm:flex-row items-center justify-center gap-5">
           <button
-            onClick={scrollToHero} // Added click handler
+            type="button"
+            onClick={scrollToHero}
             className="group cursor-pointer relative px-8 py-4 bg-blue-900 text-white font-medium rounded-full transition-all duration-500 hover:bg-blue-800 hover:shadow hover:-translate-y-1"
           >
             <span className="flex items-center gap-2">

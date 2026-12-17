@@ -1,5 +1,4 @@
-"use client";
-
+import Image from "next/image";
 import { ShoppingCart, Star } from "lucide-react";
 
 export default function BookFeature() {
@@ -16,10 +15,12 @@ export default function BookFeature() {
               {/* Book Cover */}
               <div className="relative w-64 md:w-80 lg:w-[380px] aspect-[3/4] transition-transform duration-500 ease-out group-hover:scale-[1.01]">
                 <div className="w-full h-fit bg-gray-100 rounded-r-lg rounded-l-sm overflow-hidden shadow-[10px_20px_50px_-15px_rgba(0,0,0,0.2)] border-l border-black/5">
-                  <img
+                  <Image
                     src="/book-cover.jpg"
-                    alt="Book Cover"
-                    className="w-full h-full object-contain"
+                    alt="Sonje w se imigran Book Cover"
+                    width={380}
+                    height={507}
+                    className="w-full h-auto object-contain"
                   />
                   {/* Spine Highlight for Realism */}
                   <div className="absolute inset-y-0 left-0 w-[4px] bg-gradient-to-r from-black/20 to-transparent" />
@@ -68,6 +69,7 @@ export default function BookFeature() {
                 <a
                   href="https://a.co/d/034sAwXg"
                   target="_blank"
+                  rel="noopener noreferrer"
                   className="w-full sm:w-auto px-10 py-5 bg-blue-800 text-white rounded-full font-bold text-sm flex items-center justify-center gap-3 transition-all hover:bg-blue-900 hover:shadow-md hover:shadow-blue-600/20 active:scale-95"
                 >
                   <ShoppingCart className="w-4 h-4" />

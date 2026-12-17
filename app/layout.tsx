@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { connection } from "next/server";
+import { Outfit, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const outfit = Outfit({
+  variable: "--font-outfit",
   subsets: ["latin"],
+  display: "swap",
 });
 
 const geistMono = Geist_Mono({
@@ -20,21 +22,25 @@ export const metadata: Metadata = {
   description: "Management and Scheduling Portal",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // Reading request connection state opts into per-request rendering so Next.js
+  // applies the proxy-generated CSP nonce to inline framework scripts.
+  await connection();
+
   return (
     <html lang="en" dir="ltr">
       <body
         suppressHydrationWarning
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${outfit.variable} ${geistMono.variable} antialiased`}
       >
         {/* Toast Notifications */}
         <ToastContainer position="top-right" autoClose={3000} />
 
-        <main>{children}</main>
+        {children}
       </body>
     </html>
   );

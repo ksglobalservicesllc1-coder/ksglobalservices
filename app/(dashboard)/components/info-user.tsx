@@ -32,13 +32,15 @@ type NavUserProps = {
 
 export function InfoUser({ user }: NavUserProps) {
   const router = useRouter();
+  const { data: session } = authClient.useSession();
+
   if (!user) return null;
 
-  const { data: session, isPending } = authClient.useSession();
   const role = session?.user?.role;
 
   const initials = user.name
     .split(" ")
+    .filter(Boolean)
     .map((n) => n[0])
     .join("")
     .toUpperCase();
@@ -49,18 +51,18 @@ export function InfoUser({ user }: NavUserProps) {
     router.refresh();
   };
 
-  const handleAccount = async () => {
-    router.push("admin/profile");
+  const handleAccount = () => {
+    router.push("/admin/profile");
   };
 
   return (
-    <SidebarMenu>
+    <SidebarMenu className="w-auto">
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
-              className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground cursor-pointer"
+              className="w-auto data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground cursor-pointer"
             >
               <Avatar className="h-8 w-8 rounded-lg">
                 <AvatarImage
@@ -73,7 +75,7 @@ export function InfoUser({ user }: NavUserProps) {
                 </AvatarFallback>
               </Avatar>
 
-              <div className="sm:grid sm:flex-1 hidden text-left text-sm leading-tight ">
+              <div className="sm:grid sm:flex-1 hidden text-left text-sm leading-tight">
                 <span className="truncate font-medium">{user.name}</span>
                 <span className="truncate text-xs text-muted-foreground">
                   {user.email}
@@ -85,7 +87,7 @@ export function InfoUser({ user }: NavUserProps) {
           </DropdownMenuTrigger>
 
           <DropdownMenuContent
-            className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
+            className="w-(--radix-dropdown-menu-trigger-width) min-w-48 sm:min-w-56 rounded-lg"
             side="bottom"
             align="end"
             sideOffset={4}

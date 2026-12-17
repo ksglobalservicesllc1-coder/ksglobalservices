@@ -17,7 +17,7 @@ interface MongooseCache {
 
 // Use a different name for the global variable
 declare global {
-  var _mongoose: MongooseCache | undefined
+  var _mongoose: MongooseCache | undefined;
 }
 
 // Initialize with a different name
@@ -35,6 +35,7 @@ async function connectDB(): Promise<typeof mongoose> {
   if (!cached.promise) {
     const opts = {
       bufferCommands: false,
+      autoIndex: process.env.NODE_ENV !== "production",
     };
 
     cached.promise = mongoose

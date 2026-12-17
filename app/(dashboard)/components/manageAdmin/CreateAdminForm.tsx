@@ -34,22 +34,28 @@ export default function CreateAdminForm({ onSuccess }: Props) {
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     form.clearErrors("root");
-    
+
     const formData = new FormData();
     formData.append("name", values.name);
     formData.append("email", values.email);
     formData.append("password", values.password);
     if (values.image) formData.append("image", values.image);
 
-    const result = await createAdmin(formData);
+    try {
+      const result = await createAdmin(formData);
 
-  if (!result.success) {
-    form.setError("root", { message: result.error });
-    return; 
-  }
+      if (!result.success) {
+        form.setError("root", { message: result.error });
+        return;
+      }
 
-  form.reset();
-  onSuccess?.();
+      form.reset();
+      onSuccess?.();
+    } catch {
+      form.setError("root", {
+        message: "Failed to create admin. Please try again.",
+      });
+    }
   }
 
   return (
@@ -79,9 +85,19 @@ export default function CreateAdminForm({ onSuccess }: Props) {
                 </div>
                 <CldUploadWidget
                   signatureEndpoint="/api/upload-image"
-                  onSuccess={(result: any) => {
-                    const url = result?.info?.secure_url;
-                    if (url) form.setValue("image", url, { shouldDirty: true });
+                  options={{
+                    maxFileSize: 2000000,
+                    clientAllowedFormats: ["jpg", "jpeg", "png", "gif", "webp"],
+                  }}
+                  onSuccess={(result) => {
+                    const info =
+                      typeof result?.info === "object" && result.info !== null
+                        ? (result.info as { secure_url?: string })
+                        : null;
+                    if (info?.secure_url)
+                      form.setValue("image", info.secure_url, {
+                        shouldDirty: true,
+                      });
                   }}
                 >
                   {({ open }) => (

@@ -6,15 +6,22 @@ import { Event } from "@/lib/models/Event";
 import mongoose from "mongoose";
 import { createZoomMeeting } from "@/lib/zoom";
 import { sendEmail } from "@/lib/email/sendEmail";
-import client from "@/lib/db-client";
+import {
+  EMAIL_BRAND,
+  escapeHtml,
+  renderDetailCard,
+  renderEmailButton,
+  renderEmailLayout,
+} from "@/lib/email/emailLayout";
+import { getAuthDb } from "@/lib/db-client";
 import { ObjectId } from "mongodb";
+import { verifyUser } from "@/lib/auth/check-auth";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
 export async function createBookingCheckout({
   eventId,
   adminId,
-  userId,
   startTime,
   endTime,
   consultationType,
@@ -22,155 +29,295 @@ export async function createBookingCheckout({
 }: {
   eventId: string;
   adminId: string;
-  userId: string;
+  userId?: string;
   startTime: Date;
   endTime: Date;
   consultationType: "phone" | "video";
   phoneNumber?: string;
 }) {
   await connectDB();
+  const sessionUser = await verifyUser();
+  const effectiveUserId = sessionUser.id;
 
-  const event = await Event.findById(eventId);
-  if (!event) throw new Error("Event not found");
+  if (!mongoose.Types.ObjectId.isValid(eventId)) {
+    throw new Error("Invalid event ID");
+  }
+  if (!mongoose.Types.ObjectId.isValid(adminId)) {
+    throw new Error("Invalid admin ID");
+  }
+  if (consultationType !== "phone" && consultationType !== "video") {
+    throw new Error("Invalid consultation type");
+  }
+
+  const trimmedPhone = phoneNumber?.trim();
+  if (consultationType === "phone" && !trimmedPhone) {
+    throw new Error("Phone number is required for phone consultations.");
+  }
+
+  const event = await Event.findById(eventId)
+    .select("isFree durationMinutes price name isActive adminId")
+    .lean<{
+      _id: mongoose.Types.ObjectId;
+      isFree?: boolean;
+      durationMinutes: number;
+      price: number;
+      name: string;
+      isActive?: boolean;
+      adminId: mongoose.Types.ObjectId;
+    } | null>();
+
+  if (!event || event.isActive === false) {
+    throw new Error("Event not found");
+  }
+
+  if (event.adminId.toString() !== adminId) {
+    throw new Error("Event does not belong to the selected specialist.");
+  }
+
+  const now = new Date();
+  const slotStartTime = new Date(startTime);
+  if (Number.isNaN(slotStartTime.getTime()) || slotStartTime <= now) {
+    throw new Error("Please select a valid future time slot.");
+  }
+
+  const computedEndTime = new Date(
+    slotStartTime.getTime() + event.durationMinutes * 60_000,
+  );
+  const parsedEndTime = endTime ? new Date(endTime) : computedEndTime;
+  const slotEndTime =
+    !Number.isNaN(parsedEndTime.getTime()) &&
+    Math.abs(parsedEndTime.getTime() - computedEndTime.getTime()) <= 60_000
+      ? parsedEndTime
+      : computedEndTime;
+
+  const db = getAuthDb();
+  const [userDetails, adminDetails] = await Promise.all([
+    db
+      .collection("user")
+      .findOne(
+        { _id: new ObjectId(effectiveUserId) },
+        { projection: { name: 1, email: 1 } },
+      ),
+    db
+      .collection("user")
+      .findOne(
+        {
+          _id: new ObjectId(adminId),
+          role: { $in: ["admin", "super-admin"] },
+        },
+        { projection: { name: 1, email: 1, role: 1 } },
+      ),
+  ]);
+
+  if (!adminDetails) {
+    throw new Error("Specialist not found");
+  }
+
+  if (consultationType === "video" && adminDetails.role !== "super-admin") {
+    throw new Error("Video consultations are not available for this specialist.");
+  }
+
+  const adminObjectId = new mongoose.Types.ObjectId(adminId);
+
+  // 1. Release expired pending holds for this slot so they don't block availability or unique index
+  await Booking.updateMany(
+    {
+      adminId: adminObjectId,
+      startTime: slotStartTime,
+      status: "pending",
+      expiresAt: { $lte: now },
+    },
+    { $set: { status: "expired" } },
+  );
+
+  // 2. Concurrency check: check if slot is actively booked or held
+  const activeBooking = await Booking.findOne({
+    adminId: adminObjectId,
+    startTime: slotStartTime,
+    $or: [
+      { status: "confirmed" },
+      { status: "pending", expiresAt: { $gt: now } },
+    ],
+  });
+
+  if (activeBooking) {
+    if (activeBooking.status === "confirmed") {
+      throw new Error("This time slot is already booked or reserved.");
+    }
+    if (activeBooking.userId.toString() !== effectiveUserId) {
+      throw new Error(
+        "This time slot was just taken, please choose another one.",
+      );
+    }
+  }
+
+  const isFree = event.isFree ?? event.price === 0;
+  if (!isFree && (!event.price || event.price <= 0)) {
+    throw new Error("Invalid event price");
+  }
 
   // ─── FREE CONSULTATION PATH ───────────────────────────────
-  if (event.isFree) {
-    // Create Zoom meeting if video consultation
-    let zoomJoinUrl: string | null = null;
-    let zoomStartUrl: string | null = null;
+  if (isFree) {
+    await Booking.deleteMany({
+      adminId: adminObjectId,
+      startTime: slotStartTime,
+      userId: new mongoose.Types.ObjectId(effectiveUserId),
+      status: "pending",
+    });
+
+    let zoomJoinUrl: string | undefined;
+    let zoomStartUrl: string | undefined;
 
     if (consultationType === "video") {
       const zoomData = await createZoomMeeting(
         `Consultation Booking (Free)`,
-        startTime,
+        slotStartTime,
         event.durationMinutes,
       );
       zoomJoinUrl = zoomData.joinUrl;
       zoomStartUrl = zoomData.startUrl;
     }
 
-    // Create booking as immediately confirmed — no Stripe, no expiry
-    const booking = await Booking.create({
-      eventId: new mongoose.Types.ObjectId(eventId),
-      adminId: new mongoose.Types.ObjectId(adminId),
-      userId: new mongoose.Types.ObjectId(userId),
-      startTime,
-      endTime,
-      consultationType,
-      phoneNumber: consultationType === "phone" ? phoneNumber : undefined,
-      status: "confirmed",
-      paymentStatus: "free",
-      zoomJoinUrl,
-      zoomStartUrl,
-      expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
-    });
+    let booking;
+    try {
+      booking = await Booking.create({
+        eventId: new mongoose.Types.ObjectId(eventId),
+        adminId: adminObjectId,
+        userId: new mongoose.Types.ObjectId(effectiveUserId),
+        startTime: slotStartTime,
+        endTime: slotEndTime,
+        consultationType,
+        phoneNumber: consultationType === "phone" ? trimmedPhone : undefined,
+        status: "confirmed",
+        paymentStatus: "free",
+        zoomJoinUrl,
+        zoomStartUrl,
+        expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+      });
+    } catch (err: unknown) {
+      if (
+        typeof err === "object" &&
+        err !== null &&
+        "code" in err &&
+        (err as { code?: number }).code === 11000
+      ) {
+        throw new Error(
+          "This time slot was just taken, please choose another one.",
+        );
+      }
+      throw err;
+    }
 
     const bookingId = booking._id.toString();
 
     try {
-      const db = client.db("auth_db");
-
-      const userDetails = await db
-        .collection("user")
-        .findOne(
-          { _id: new ObjectId(userId) },
-          { projection: { name: 1, email: 1 } },
-        );
-
-      const adminDetails = await db
-        .collection("user")
-        .findOne(
-          { _id: new ObjectId(adminId) },
-          { projection: { name: 1, email: 1 } },
-        );
-
       const typeLabel =
         consultationType === "video" ? "Video call" : "Phone call";
 
-      // USER EMAIL
+      const emailTasks: Promise<unknown>[] = [];
+
       if (userDetails?.email) {
-        await sendEmail({
-          to: userDetails.email,
-          subject: "Booking Confirmed! | KS Global Services",
-          html: `
-          <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; background-color: #f9fafb; padding: 40px 20px;">
-            <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; border: 1px solid #e5e7eb; overflow: hidden;">
-              <div style="background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%); padding: 30px; text-align: center;">
-                <h1 style="color: white; margin: 0; font-size: 24px; text-transform: uppercase;">Booking Confirmed</h1>
-              </div>
-              <div style="padding: 40px 30px;">
-                <h2 style="color: #111827; font-size: 20px; margin-bottom: 16px;">Hello ${userDetails.name},</h2>
-                <p style="color: #4b5563; font-size: 16px; line-height: 1.6; margin-bottom: 24px;">
-                  Your free consultation is now scheduled and confirmed, Please go to your dashboard for more details.
+        emailTasks.push(
+          sendEmail({
+            to: userDetails.email,
+            subject: "Booking Confirmed! | KS Global Services",
+            html: renderEmailLayout({
+              eyebrow: "Booking Confirmation",
+              title: "Booking Confirmed",
+              subtitle: "Your complimentary consultation is scheduled.",
+              bodyHtml: `
+                <p style="margin: 0 0 14px 0; font-size: 16px; font-weight: 600; color: ${EMAIL_BRAND.navy950};">
+                  Hello ${escapeHtml(userDetails.name || "there")},
                 </p>
-                <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin-bottom: 24px;">
-                  <p style="margin: 0 0 10px 0; color: #64748b; font-size: 14px; font-weight: bold; text-transform: uppercase;">Consultation Details</p>
-                  <p style="margin: 5px 0; font-size: 16px; color: #1e293b;"><strong>Booking ID:</strong> <span style="color: #2563eb;">#${bookingId.slice(-8)}</span></p>
-                  <p style="margin: 5px 0; font-size: 16px; color: #1e293b;"><strong>Type:</strong> ${typeLabel}</p>
-                  ${
-                    zoomJoinUrl
-                      ? `<p style="margin: 10px 0; font-size: 16px; color: #1e293b;"><strong>Join Link:</strong> <a href="${zoomJoinUrl}" style="color: #2563eb;">Click to Join</a></p>`
-                      : ""
-                  }
-                </div>
-                <p style="color: #6b7280; font-size: 14px; text-align: center; margin-top: 32px;">
-                  Thank you for choosing KS Global Services.
+                <p style="margin: 0 0 18px 0;">
+                  Your free consultation is now scheduled and confirmed. Please visit your dashboard for full session details.
                 </p>
-              </div>
-            </div>
-          </div>`,
-        });
+                ${renderDetailCard({
+                  heading: "Consultation Details",
+                  rows: [
+                    {
+                      label: "Booking ID",
+                      valueHtml: `<span style="color: ${EMAIL_BRAND.blue};">#${escapeHtml(bookingId.slice(-8))}</span>`,
+                    },
+                    {
+                      label: "Consultation Type",
+                      valueHtml: escapeHtml(typeLabel),
+                    },
+                  ],
+                })}
+                ${
+                  zoomJoinUrl
+                    ? renderEmailButton({
+                        href: zoomJoinUrl,
+                        label: "Join Video Meeting",
+                        variant: "primary",
+                      })
+                    : ""
+                }
+              `,
+              footerNote: "Thank you for choosing KS Global Services.",
+            }),
+          }),
+        );
       }
 
-      // ADMIN EMAIL
       if (adminDetails?.email) {
-        await sendEmail({
-          to: adminDetails.email,
-          subject: "New Free Consultation | KS Global Services",
-          html: `
-          <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; background-color: #ffffff; padding: 40px 20px; border-top: 4px solid #1e293b;">
-            <div style="max-width: 600px; margin: 0 auto;">
-              <span style="color: #2563eb; font-weight: bold; font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em;">Admin Notification</span>
-              <h2 style="color: #111827; font-size: 28px; margin-top: 8px;">New Free Consultation</h2>
-              <h4 style="color: #111827; font-size: 14px; margin-top: 6px;">Please go to your dashboard for more details</h4>
-              <hr style="border: 0; border-top: 1px solid #f3f4f6; margin: 24px 0;" />
-              <table style="width: 100%; border-collapse: collapse; margin-top: 20px;">
-                <tr>
-                  <td style="padding: 12px 0; border-bottom: 1px solid #f3f4f6; color: #6b7280;">Customer</td>
-                  <td style="padding: 12px 0; border-bottom: 1px solid #f3f4f6; color: #111827; font-weight: bold; text-align: right;">${userDetails?.name ?? "Unknown"}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 12px 0; border-bottom: 1px solid #f3f4f6; color: #6b7280;">Email</td>
-                  <td style="padding: 12px 0; border-bottom: 1px solid #f3f4f6; color: #111827; text-align: right;">${userDetails?.email ?? "Unknown"}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 12px 0; border-bottom: 1px solid #f3f4f6; color: #6b7280;">Type</td>
-                  <td style="padding: 12px 0; border-bottom: 1px solid #f3f4f6; color: #111827; text-align: right;">${typeLabel}</td>
-                </tr>
-                ${
-                  consultationType === "phone" && phoneNumber
-                    ? `<tr>
-                        <td style="padding: 12px 0; border-bottom: 1px solid #f3f4f6; color: #6b7280;">Phone</td>
-                        <td style="padding: 12px 0; border-bottom: 1px solid #f3f4f6; color: #111827; text-align: right;">${phoneNumber}</td>
-                      </tr>`
-                    : ""
-                }
-                <tr>
-                  <td style="padding: 12px 0; border-bottom: 1px solid #f3f4f6; color: #6b7280;">Price</td>
-                  <td style="padding: 12px 0; border-bottom: 1px solid #f3f4f6; color: #059669; font-weight: bold; text-align: right;">Free</td>
-                </tr>
+        const adminDetailRows: Array<{ label: string; valueHtml: string }> = [
+          {
+            label: "Customer",
+            valueHtml: escapeHtml(userDetails?.name ?? "Unknown"),
+          },
+          {
+            label: "Email",
+            valueHtml: escapeHtml(userDetails?.email ?? "Unknown"),
+          },
+          { label: "Type", valueHtml: escapeHtml(typeLabel) },
+          ...(consultationType === "phone" && trimmedPhone
+            ? [{ label: "Phone", valueHtml: escapeHtml(trimmedPhone) }]
+            : []),
+          {
+            label: "Price",
+            valueHtml: `<span style="display: inline-block; padding: 2px 10px; border-radius: 999px; background-color: ${EMAIL_BRAND.blueLight}; color: ${EMAIL_BRAND.navy900}; font-size: 12px; font-weight: 700;">Free</span>`,
+          },
+        ];
+
+        emailTasks.push(
+          sendEmail({
+            to: adminDetails.email,
+            subject: "New Free Consultation | KS Global Services",
+            html: renderEmailLayout({
+              eyebrow: "Admin Notification",
+              title: "New Free Consultation",
+              subtitle: "Please review your dashboard for complete booking details.",
+              bodyHtml: `
+                <p style="margin: 0 0 14px 0; font-size: 16px; font-weight: 600; color: ${EMAIL_BRAND.navy950};">
+                  Hello ${escapeHtml(adminDetails.name || "Admin")},
+                </p>
+                <p style="margin: 0 0 18px 0;">
+                  A new complimentary consultation has been booked on your calendar.
+                </p>
+                ${renderDetailCard({
+                  heading: "Client & Session Details",
+                  rows: adminDetailRows,
+                })}
                 ${
                   zoomStartUrl
-                    ? `<tr>
-                        <td style="padding: 12px 0; color: #6b7280;">Start Meeting</td>
-                        <td style="padding: 12px 0; color: #111827; font-weight: bold; text-align: right;"><a href="${zoomStartUrl}" style="color: #2563eb;">Click to Start</a></td>
-                      </tr>`
+                    ? renderEmailButton({
+                        href: zoomStartUrl,
+                        label: "Start Meeting",
+                        variant: "dark",
+                      })
                     : ""
                 }
-              </table>
-            </div>
-          </div>`,
-        });
+              `,
+              footerNote: "KS Global Services Admin Notification",
+            }),
+          }),
+        );
+      }
+
+      if (emailTasks.length > 0) {
+        await Promise.all(emailTasks);
       }
     } catch (err) {
       console.error("Free booking notification failed:", err);
@@ -183,40 +330,84 @@ export async function createBookingCheckout({
     };
   }
 
-  // ─── PAID CONSULTATION PATH (existing logic) ──────────────
-  const booking = await Booking.create({
-    eventId: new mongoose.Types.ObjectId(eventId),
-    adminId: new mongoose.Types.ObjectId(adminId),
-    userId: new mongoose.Types.ObjectId(userId),
-    startTime,
-    endTime,
-    consultationType,
-    phoneNumber: consultationType === "phone" ? phoneNumber : undefined,
+  // ─── PAID CONSULTATION PATH ──────────────────────────────
+  // Pending hold duration: 31 minutes (aligns with Stripe checkout minimum 30 minutes with buffer)
+  const HOLD_DURATION_MS = 31 * 60 * 1000;
+  const holdExpiresAt = new Date(Date.now() + HOLD_DURATION_MS);
 
-    status: "pending",
-    paymentStatus: "unpaid",
+  let booking;
 
-    expiresAt: new Date(Date.now() + 15 * 60 * 1000),
-  });
+  // Same user retrying: if the same user already has an active hold for this slot, resume/replace it
+  if (
+    activeBooking &&
+    activeBooking.status === "pending" &&
+    activeBooking.userId.toString() === effectiveUserId
+  ) {
+    activeBooking.eventId = new mongoose.Types.ObjectId(eventId);
+    activeBooking.endTime = slotEndTime;
+    activeBooking.consultationType = consultationType;
+    activeBooking.phoneNumber =
+      consultationType === "phone" ? trimmedPhone : undefined;
+    activeBooking.expiresAt = holdExpiresAt;
+    activeBooking.paymentStatus = "unpaid";
+    await activeBooking.save();
+    booking = activeBooking;
+  } else {
+    try {
+      booking = await Booking.create({
+        eventId: new mongoose.Types.ObjectId(eventId),
+        adminId: adminObjectId,
+        userId: new mongoose.Types.ObjectId(effectiveUserId),
+        startTime: slotStartTime,
+        endTime: slotEndTime,
+        consultationType,
+        phoneNumber: consultationType === "phone" ? trimmedPhone : undefined,
+        status: "pending",
+        paymentStatus: "unpaid",
+        expiresAt: holdExpiresAt,
+      });
+    } catch (err: unknown) {
+      if (
+        typeof err === "object" &&
+        err !== null &&
+        "code" in err &&
+        (err as { code?: number }).code === 11000
+      ) {
+        throw new Error(
+          "This time slot was just taken, please choose another one.",
+        );
+      }
+      throw err;
+    }
+  }
 
-  const session = await stripe.checkout.sessions.create({
-    mode: "payment",
-    line_items: [
-      {
-        price_data: {
-          currency: "usd",
-          unit_amount: event.price * 100,
-          product_data: { name: event.name },
+  const stripeExpiresAt = Math.floor(holdExpiresAt.getTime() / 1000);
+  let session: Stripe.Checkout.Session;
+  try {
+    session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      expires_at: stripeExpiresAt,
+      line_items: [
+        {
+          price_data: {
+            currency: "usd",
+            unit_amount: Math.round(event.price * 100),
+            product_data: { name: event.name },
+          },
+          quantity: 1,
         },
-        quantity: 1,
+      ],
+      success_url: `${process.env.NEXT_PUBLIC_APP_URL}/booking/success?id=${booking._id}`,
+      cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/booking/cancel`,
+      metadata: {
+        bookingId: booking._id.toString(),
       },
-    ],
-    success_url: `${process.env.NEXT_PUBLIC_APP_URL}/booking/success?id=${booking._id}`,
-    cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/booking/cancel`,
-    metadata: {
-      bookingId: booking._id.toString(),
-    },
-  });
+    });
+  } catch (stripeError) {
+    // If Stripe creation fails, release hold immediately so slot is not blocked
+    await Booking.findByIdAndDelete(booking._id);
+    throw stripeError;
+  }
 
   booking.stripeSessionId = session.id;
   await booking.save();

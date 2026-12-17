@@ -6,6 +6,9 @@ import { Booking } from "@/lib/models/Booking";
 import { Event } from "@/lib/models/Event";
 import { Types } from "mongoose";
 import { getAdminTimezoneById } from "@/app/actions/timezoneAction";
+import { convertToUTC, convertFromUTC } from "@/lib/timezone-converter";
+import { DEFAULT_TIMEZONE } from "@/lib/constants/time-zones";
+import { getCachedTimezone, setCachedTimezone } from "@/lib/timezone-cache";
 
 export interface AvailableSlot {
   startTime: Date;
@@ -19,10 +22,6 @@ interface TimeRange {
   end: Date;
 }
 
-// Cache for timezone (5 minutes TTL)
-let timezoneCache: { timezone: string; timestamp: number } | null = null;
-const CACHE_TTL = 5 * 60 * 1000;
-
 export async function getAvailableSlots(
   adminId: string,
   eventId: string,
@@ -31,7 +30,6 @@ export async function getAvailableSlots(
   try {
     await connectDB();
 
-    // Validate IDs
     if (!Types.ObjectId.isValid(adminId)) {
       throw new Error("Invalid adminId");
     }
@@ -40,7 +38,6 @@ export async function getAvailableSlots(
       throw new Error("Invalid eventId");
     }
 
-    // Validate date
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
       throw new Error("Invalid date format. Expected YYYY-MM-DD");
     }
@@ -48,23 +45,21 @@ export async function getAvailableSlots(
     const adminObjectId = new Types.ObjectId(adminId);
     const eventObjectId = new Types.ObjectId(eventId);
 
-    // get timezone by adminId (no auth)
-    let adminTimezone = "UTC";
+    let adminTimezone: string = DEFAULT_TIMEZONE;
 
     try {
-      const now = Date.now();
+      const cached = getCachedTimezone(adminId);
 
-      if (timezoneCache && now - timezoneCache.timestamp < CACHE_TTL) {
-        adminTimezone = timezoneCache.timezone;
+      if (cached) {
+        adminTimezone = cached;
       } else {
         adminTimezone = await getAdminTimezoneById(adminId);
-        timezoneCache = { timezone: adminTimezone, timestamp: now };
+        setCachedTimezone(adminId, adminTimezone);
       }
     } catch (error) {
-      console.warn("Using default timezone UTC:", error);
+      console.warn(`Using default timezone ${DEFAULT_TIMEZONE}:`, error);
     }
 
-    // Get event
     const event = await Event.findById(eventObjectId)
       .select("durationMinutes bufferMinutes minimumNoticeMinutes")
       .lean();
@@ -77,14 +72,10 @@ export async function getAvailableSlots(
     const bufferMinutes = event.bufferMinutes || 0;
     const minimumNoticeMinutes = event.minimumNoticeMinutes || 0;
 
-    // Date handling
     const startOfDay = new Date(`${dateString}T00:00:00.000Z`);
     if (isNaN(startOfDay.getTime())) {
       throw new Error("Invalid date");
     }
-
-    const endOfDay = new Date(startOfDay);
-    endOfDay.setUTCHours(23, 59, 59, 999);
 
     const dayNames = [
       "Sunday",
@@ -98,7 +89,6 @@ export async function getAvailableSlots(
 
     const dayOfWeek = dayNames[startOfDay.getUTCDay()];
 
-    // Get schedule
     const schedule = await Schedule.findOne({
       adminId: adminObjectId,
       dayOfWeek,
@@ -109,19 +99,37 @@ export async function getAvailableSlots(
     }
 
     const enabledSlots = schedule.timeSlots.filter(
-      (slot: any) => slot.isEnabled,
+      (slot: {
+        isEnabled?: boolean;
+        startTime: string | Date;
+        endTime: string | Date;
+      }) => slot.isEnabled,
     );
 
     if (enabledSlots.length === 0) {
       return [];
     }
 
-    // Get bookings
+    const now = new Date();
+    const minStartTime = new Date(
+      now.getTime() + minimumNoticeMinutes * 60 * 1000,
+    );
+
+    const targetDate = new Date(`${dateString}T12:00:00.000Z`);
+    const dayStartUTC = convertToUTC("00:00", adminTimezone, targetDate);
+    const dayEndUTC = new Date(
+      convertToUTC("23:59", adminTimezone, targetDate).getTime() + 59_999,
+    );
+
     const existingBookings = await Booking.find(
       {
         adminId: adminObjectId,
-        startTime: { $gte: startOfDay, $lte: endOfDay },
-        status: { $in: ["pending", "confirmed"] },
+        startTime: { $lt: dayEndUTC },
+        endTime: { $gt: dayStartUTC },
+        $or: [
+          { status: "confirmed" },
+          { status: "pending", expiresAt: { $gt: now } },
+        ],
       },
       {
         startTime: 1,
@@ -130,33 +138,22 @@ export async function getAvailableSlots(
       },
     ).lean();
 
-    // Min notice
-    const now = new Date();
-    const minStartTime = new Date(
-      now.getTime() + minimumNoticeMinutes * 60 * 1000,
-    );
-
-    // Generate slots
     const allPossibleSlots: TimeRange[] = [];
 
     for (const timeSlot of enabledSlots) {
-      const slotStart = new Date(timeSlot.startTime);
-      const slotEnd = new Date(timeSlot.endTime);
+      const startTimeStr =
+        typeof timeSlot.startTime === "string" &&
+        !timeSlot.startTime.includes("T")
+          ? timeSlot.startTime
+          : convertFromUTC(timeSlot.startTime, adminTimezone);
 
-      if (isNaN(slotStart.getTime()) || isNaN(slotEnd.getTime())) {
-        continue;
-      }
+      const endTimeStr =
+        typeof timeSlot.endTime === "string" && !timeSlot.endTime.includes("T")
+          ? timeSlot.endTime
+          : convertFromUTC(timeSlot.endTime, adminTimezone);
 
-      const dayStart = new Date(startOfDay);
-      dayStart.setUTCHours(
-        slotStart.getUTCHours(),
-        slotStart.getUTCMinutes(),
-        0,
-        0,
-      );
-
-      const dayEnd = new Date(startOfDay);
-      dayEnd.setUTCHours(slotEnd.getUTCHours(), slotEnd.getUTCMinutes(), 0, 0);
+      const dayStart = convertToUTC(startTimeStr, adminTimezone, targetDate);
+      const dayEnd = convertToUTC(endTimeStr, adminTimezone, targetDate);
 
       let currentStart = new Date(dayStart);
 
@@ -173,7 +170,6 @@ export async function getAvailableSlots(
       }
     }
 
-    // Sort
     allPossibleSlots.sort((a, b) => a.start.getTime() - b.start.getTime());
 
     const bookedRanges = existingBookings.map((booking) => ({
@@ -181,7 +177,6 @@ export async function getAvailableSlots(
       end: new Date(booking.endTime),
     }));
 
-    // Filter
     const availableSlots: AvailableSlot[] = [];
 
     for (const slot of allPossibleSlots) {

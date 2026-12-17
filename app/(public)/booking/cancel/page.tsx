@@ -1,18 +1,16 @@
-"use client";
-
+import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  XCircle,
-  ArrowLeft,
-  MessageCircle,
-  RefreshCw,
-  Mail,
-} from "lucide-react";
+import { XCircle, ArrowLeft, MessageCircle, Mail } from "lucide-react";
+
+export const metadata: Metadata = {
+  title: "Booking Cancelled | KS Global Services",
+  robots: { index: false, follow: false },
+};
 
 export default function CancelPage() {
   return (
     <div className="min-h-screen bg-white flex flex-col items-center">
-      <main className="flex-1 flex flex-col items-center justify-center px-6 py-12 max-w-4xl w-full text-center">
+      <div className="flex-1 flex flex-col items-center justify-center px-6 py-12 max-w-4xl w-full text-center">
         {/* Warning/Cancel Icon */}
         <div className="mb-8 p-4 rounded-full bg-red-50">
           <XCircle className="w-16 h-16 text-red-500" />
@@ -24,7 +22,7 @@ export default function CancelPage() {
         </span>
         <h1 className="text-4xl md:text-6xl font-bold text-gray-900 tracking-tight mb-6">
           Changed your mind? <br />
-          <span className="text-gray-400">That's okay.</span>
+          <span className="text-gray-400">That&apos;s okay.</span>
         </h1>
 
         <p className="max-w-xl text-lg text-gray-500 font-medium leading-relaxed mb-10">
@@ -41,7 +39,7 @@ export default function CancelPage() {
             <div className="h-10 w-10 rounded-full bg-white shadow-sm flex items-center justify-center mb-4">
               <MessageCircle className="w-5 h-5 text-gray-600" />
             </div>
-            <h3 className="font-bold text-gray-900 mb-1">Need Help?</h3>
+            <h2 className="font-bold text-gray-900 mb-1">Need Help?</h2>
             <div className="flex items-center gap-2">
               <Mail className="w-5 h-5 text-gray-600" />
               <p>Ksglobalservicesllc1@gmail.com</p>
@@ -62,7 +60,7 @@ export default function CancelPage() {
             Back to Home
           </Link>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

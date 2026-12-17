@@ -4,6 +4,7 @@ import { AppSidebar } from "./components/app-sidebar";
 import { AppHeader } from "./components/app-header";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import React, { useEffect } from "react";
+import { Toaster } from "@/components/ui/sonner";
 import { authClient } from "@/lib/auth/auth-client";
 import { useRouter } from "next/navigation";
 
@@ -39,10 +40,11 @@ export default function DashboardLayout({
       }
     >
       <AppSidebar variant="inset" />
-      <SidebarInset>
+      <SidebarInset className="min-w-0 overflow-x-hidden">
         <AppHeader />
-        <main className="flex flex-1">{children}</main>
+        <main className="flex flex-1 flex-col w-full min-w-0">{children}</main>
       </SidebarInset>
+      <Toaster position="top-right" richColors />
     </SidebarProvider>
   );
 }

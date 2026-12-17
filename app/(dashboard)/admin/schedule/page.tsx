@@ -16,6 +16,7 @@ import { DAYS_OF_WEEK } from "@/lib/constants/days_of_week";
 import { TimezoneForm } from "../../components/timezone/TimezoneForm";
 
 interface TimeSlot {
+  _id?: string;
   startTime: string;
   endTime: string;
   isEnabled: boolean;
@@ -36,10 +37,9 @@ export default function SchedulePage() {
     try {
       const result = await getAdminSchedules();
       if (result.success && result.data) {
-        const scheduleMap = new Map();
+        const scheduleMap = new Map<string, Schedule>();
 
-        result.data.forEach((schedule: any) => {
-          // Ensure timeSlots is always an array
+        result.data.forEach((schedule: Schedule) => {
           const timeSlots = Array.isArray(schedule.timeSlots)
             ? schedule.timeSlots
             : [];
@@ -47,7 +47,8 @@ export default function SchedulePage() {
           scheduleMap.set(schedule.dayOfWeek, {
             _id: schedule._id,
             dayOfWeek: schedule.dayOfWeek,
-            timeSlots: timeSlots.map((slot: any) => ({
+            timeSlots: timeSlots.map((slot) => ({
+              _id: slot._id,
               startTime: slot.startTime,
               endTime: slot.endTime,
               isEnabled: slot.isEnabled ?? true,
@@ -71,19 +72,25 @@ export default function SchedulePage() {
     loadSchedules();
   }, []);
 
-  const handleAddSlot = async (dayOfWeek: string, timeSlot: TimeSlot) => {
+  const handleAddSlot = async (
+    dayOfWeek: string,
+    timeSlot: TimeSlot,
+  ): Promise<boolean> => {
     setIsLoading(true);
     try {
       const result = await addTimeSlot(dayOfWeek, timeSlot);
       if (result.success) {
         toast.success("Time slot added successfully");
         await loadSchedules();
+        return true;
       } else {
         toast.error(result.error || "Failed to add time slot");
+        return false;
       }
     } catch (error) {
       console.error("Error adding slot:", error);
       toast.error("An unexpected error occurred");
+      return false;
     } finally {
       setIsLoading(false);
     }
@@ -91,30 +98,36 @@ export default function SchedulePage() {
 
   const handleUpdateSlot = async (
     dayOfWeek: string,
-    index: number,
+    slotIdOrIndex: string | number,
     timeSlot: TimeSlot,
-  ) => {
+  ): Promise<boolean> => {
     setIsLoading(true);
     try {
-      const result = await updateTimeSlot(dayOfWeek, index, timeSlot);
+      const result = await updateTimeSlot(dayOfWeek, slotIdOrIndex, timeSlot);
       if (result.success) {
         toast.success("Time slot updated successfully");
         await loadSchedules();
+        return true;
       } else {
         toast.error(result.error || "Failed to update time slot");
+        return false;
       }
     } catch (error) {
       console.error("Error updating slot:", error);
       toast.error("An unexpected error occurred");
+      return false;
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleRemoveSlot = async (dayOfWeek: string, index: number) => {
+  const handleRemoveSlot = async (
+    dayOfWeek: string,
+    slotIdOrIndex: string | number,
+  ) => {
     setIsLoading(true);
     try {
-      const result = await removeTimeSlot(dayOfWeek, index);
+      const result = await removeTimeSlot(dayOfWeek, slotIdOrIndex);
       if (result.success) {
         toast.success("Time slot removed successfully");
         await loadSchedules();
@@ -131,12 +144,16 @@ export default function SchedulePage() {
 
   const handleToggleSlot = async (
     dayOfWeek: string,
-    index: number,
+    slotIdOrIndex: string | number,
     isEnabled: boolean,
   ) => {
     setIsLoading(true);
     try {
-      const result = await toggleTimeSlotStatus(dayOfWeek, index, isEnabled);
+      const result = await toggleTimeSlotStatus(
+        dayOfWeek,
+        slotIdOrIndex,
+        isEnabled,
+      );
       if (result.success) {
         toast.success(
           `Time slot ${isEnabled ? "enabled" : "disabled"} successfully`,
@@ -163,7 +180,7 @@ export default function SchedulePage() {
 
   return (
     <div className="container mx-auto py-8 px-4 bg-blue-100">
-      <div className="mb-8 flex items-center justify-between">
+      <div className="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold">Schedule Management</h1>
           <p className="text-muted-foreground mt-1">
@@ -184,10 +201,14 @@ export default function SchedulePage() {
               dayOfWeek={day}
               timeSlots={timeSlots}
               onAddSlot={(slot) => handleAddSlot(day, slot)}
-              onUpdateSlot={(index, slot) => handleUpdateSlot(day, index, slot)}
-              onRemoveSlot={(index) => handleRemoveSlot(day, index)}
-              onToggleSlot={(index, isEnabled) =>
-                handleToggleSlot(day, index, isEnabled)
+              onUpdateSlot={(slotIdOrIndex, slot) =>
+                handleUpdateSlot(day, slotIdOrIndex, slot)
+              }
+              onRemoveSlot={(slotIdOrIndex) =>
+                handleRemoveSlot(day, slotIdOrIndex)
+              }
+              onToggleSlot={(slotIdOrIndex, isEnabled) =>
+                handleToggleSlot(day, slotIdOrIndex, isEnabled)
               }
               isLoading={isLoading}
             />
