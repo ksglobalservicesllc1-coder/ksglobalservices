@@ -1,31 +1,19 @@
 "use client";
 
 import Image from "next/image";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { CalendarDays } from "lucide-react";
+import {
+  optimizeCloudinaryUrl,
+  shouldUseNextImageOptimization,
+} from "@/lib/image-utils";
 
 export interface PublicAdminItem {
   _id: string;
   name: string;
   image?: string;
-}
-
-const IMAGE_HOST_ALLOWLIST = new Set([
-  "res.cloudinary.com",
-  "images.unsplash.com",
-]);
-
-function isOptimizedImageSrc(src: string): boolean {
-  if (src.startsWith("/")) return true;
-  try {
-    const parsed = new URL(src);
-    return (
-      parsed.protocol === "https:" && IMAGE_HOST_ALLOWLIST.has(parsed.hostname)
-    );
-  } catch {
-    return false;
-  }
 }
 
 const SpecialistCard = ({
@@ -39,7 +27,10 @@ const SpecialistCard = ({
   name: string;
   onSchedule: (id: string) => void;
 }) => {
-  const imageSrc = img || "/logo.png";
+  const [hasImgError, setHasImgError] = useState(false);
+  const trimmedName = name.trim();
+  const primarySrc = img ? optimizeCloudinaryUrl(img, 512) : "/logo.png";
+  const imageSrc = hasImgError ? "/logo.png" : primarySrc;
 
   return (
     <div className="group flex flex-col items-center w-full transition-all duration-300">
@@ -48,10 +39,11 @@ const SpecialistCard = ({
         <div className="relative w-48 h-48 md:w-56 md:h-56 lg:w-64 lg:h-64 rounded-full overflow-hidden border-4 border-white shadow-lg transition-transform duration-300 group-hover:-translate-y-2 bg-white">
           <Image
             src={imageSrc}
-            alt={name}
+            alt={trimmedName}
             fill
             sizes="(max-width: 768px) 192px, (max-width: 1024px) 224px, 256px"
-            unoptimized={!isOptimizedImageSrc(imageSrc)}
+            unoptimized={!shouldUseNextImageOptimization(imageSrc)}
+            onError={() => setHasImgError(true)}
             className="object-cover object-top"
           />
         </div>
@@ -59,7 +51,7 @@ const SpecialistCard = ({
 
       {/* Name */}
       <h2 className="text-xl md:text-2xl lg:text-3xl font-bold text-slate-800 mb-6 md:mb-8 group-hover:text-blue-700 transition-colors text-center">
-        {name}
+        {trimmedName}
       </h2>
 
       {/* Button */}

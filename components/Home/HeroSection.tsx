@@ -1,11 +1,16 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Button } from "../ui/button";
+import Link from "next/link";
+import { useEffect, useState, type CSSProperties } from "react";
 import { CalendarDays } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Marquee } from "@/components/ui/marquee";
 import { getAdmins } from "@/app/actions/public/adminAction";
+import {
+  optimizeCloudinaryUrl,
+  shouldUseNextImageOptimization,
+} from "@/lib/image-utils";
 
 export type HeroAdmin = {
   _id: string;
@@ -13,21 +18,64 @@ export type HeroAdmin = {
   image?: string;
 };
 
-const IMAGE_HOST_ALLOWLIST = new Set([
-  "res.cloudinary.com",
-  "images.unsplash.com",
-]);
+function SpecialistCard({ admin }: { admin: HeroAdmin }) {
+  const [hasImgError, setHasImgError] = useState(false);
+  const trimmedName = admin.name.trim();
+  const primarySrc = admin.image
+    ? optimizeCloudinaryUrl(admin.image, 320)
+    : "/logo.png";
+  const imageSrc = hasImgError ? "/logo.png" : primarySrc;
 
-function isOptimizedImageSrc(src: string): boolean {
-  if (src.startsWith("/")) return true;
-  try {
-    const parsed = new URL(src);
-    return (
-      parsed.protocol === "https:" && IMAGE_HOST_ALLOWLIST.has(parsed.hostname)
-    );
-  } catch {
-    return false;
-  }
+  return (
+    <div className="group/card flex w-[252px] shrink-0 flex-col items-center rounded-2xl border border-slate-200/80 bg-white p-6 text-center shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-lg hover:shadow-blue-900/5 sm:w-[272px]">
+      <div className="relative mb-4 h-28 w-28 overflow-hidden rounded-full bg-slate-100 ring-4 ring-slate-50 transition-transform duration-300 group-hover/card:scale-[1.03] sm:h-32 sm:w-32">
+        <Image
+          src={imageSrc}
+          alt={trimmedName}
+          fill
+          sizes="(max-width: 640px) 112px, 128px"
+          unoptimized={!shouldUseNextImageOptimization(imageSrc)}
+          onError={() => setHasImgError(true)}
+          className="object-cover object-top"
+        />
+      </div>
+
+      <h3 className="line-clamp-1 w-full text-lg font-semibold tracking-tight text-slate-900 transition-colors group-hover/card:text-blue-700">
+        {trimmedName}
+      </h3>
+      <p className="mt-1 text-xs font-medium text-slate-500">
+        KS Global Specialist
+      </p>
+
+      <Button
+        asChild
+        className="mt-5 h-10 w-full rounded-full bg-blue-600 text-sm font-medium text-white shadow-none transition-colors hover:bg-blue-700"
+      >
+        <Link href={`/events/admin/${admin._id}`}>
+          <CalendarDays className="size-4" />
+          Schedule Consultation
+        </Link>
+      </Button>
+    </div>
+  );
+}
+
+function HeroMarqueeSkeleton() {
+  return (
+    <div className="mx-auto mt-10 flex max-w-7xl justify-center gap-5 overflow-hidden px-4 py-3 md:mt-14">
+      {Array.from({ length: 4 }).map((_, index) => (
+        <div
+          key={index}
+          className="flex w-[252px] shrink-0 animate-pulse flex-col items-center rounded-2xl border border-slate-200/80 bg-white p-6 text-center sm:w-[272px]"
+        >
+          <div className="mb-4 h-28 w-28 rounded-full bg-slate-100 sm:h-32 sm:w-32" />
+          <div className="h-5 w-36 rounded-md bg-slate-100" />
+          <div className="mt-2 h-3.5 w-28 rounded-md bg-slate-100" />
+          <div className="mt-5 h-10 w-full rounded-full bg-slate-100" />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export default function HeroSection({
@@ -37,7 +85,6 @@ export default function HeroSection({
 }) {
   const [fetchedAdmins, setFetchedAdmins] = useState<HeroAdmin[]>([]);
   const [hasFetched, setHasFetched] = useState(false);
-  const router = useRouter();
 
   useEffect(() => {
     if (initialAdmins !== undefined) {
@@ -47,8 +94,10 @@ export default function HeroSection({
     let isMounted = true;
     async function fetchAdmins() {
       const res = await getAdmins();
-      if (isMounted && res.success) {
-        setFetchedAdmins(res.data as HeroAdmin[]);
+      if (isMounted) {
+        if (res.success && Array.isArray(res.data)) {
+          setFetchedAdmins(res.data as HeroAdmin[]);
+        }
         setHasFetched(true);
       }
     }
@@ -61,72 +110,66 @@ export default function HeroSection({
   const admins = initialAdmins ?? fetchedAdmins;
   const isReady = initialAdmins !== undefined || hasFetched;
 
-  const handleSchedule = (id: string) => router.push(`/events/admin/${id}`);
-
-  if (!isReady || admins.length === 0) return null;
+  const repeatCount = admins.length <= 2 ? 6 : admins.length <= 5 ? 4 : 2;
+  const durationSeconds = Math.max(25, admins.length * 7);
 
   return (
     <section
       id="hero"
-      className="w-full py-20 md:py-32 lg:py-40 px-6 bg-gray-100 overflow-hidden"
+      className="relative w-full overflow-hidden border-b border-slate-100 bg-white pt-10 pb-14 md:pt-16 md:pb-20"
     >
-      <div className="max-w-7xl mx-auto">
-        <header className="mb-24 text-center space-y-6">
-          <span className="text-blue-600 font-semibold tracking-widest uppercase text-sm">
-            Our Professionals
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_50%_at_50%_-10%,rgba(37,99,235,0.06),transparent)]"
+      />
+
+      <div className="relative z-10 mx-auto max-w-3xl px-4 text-center sm:px-6">
+        <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">
+          Our Professionals
+        </p>
+        <h1 className="bg-gradient-to-b from-gray-900 to-gray-600 bg-clip-text text-4xl font-bold uppercase leading-[1.08] tracking-tight text-transparent sm:text-5xl md:text-6xl">
+          Meet the{" "}
+          <span className="bg-gradient-to-b from-blue-900 to-blue-600 bg-clip-text text-transparent">
+            team.
           </span>
-          <h1 className="text-4xl md:text-6xl lg:text-7xl font-extrabold tracking-tight">
-            <span className="text-blue-700">Meet</span>{" "}
-            <span className="text-gray-500">the team.</span>
-          </h1>
-          <p className="text-slate-800 max-w-2xl mx-auto text-lg md:text-xl leading-relaxed">
-            Connect with our experts to schedule a consultation or fill out a
-            form for free from the menu.
-          </p>
-        </header>
-
-        {/* Infinite Slide Container */}
-        <div className="relative w-full overflow-hidden">
-          <div className="flex w-fit gap-6 md:gap-4 animate-infinite-scroll">
-            {/* Render the list twice to create the infinite illusion */}
-            {[...admins, ...admins].map((admin, index) => {
-              const imageSrc = admin.image || "/logo.png";
-              return (
-                <div
-                  key={`${admin._id}-${index}`}
-                  className="group flex flex-col items-center min-w-[300px] md:min-w-[400px] transition-all duration-300"
-                >
-                  <div className="relative mb-8">
-                    <div className="relative w-48 h-48 md:w-64 md:h-64 rounded-full overflow-hidden border-4 border-white shadow-md transition-transform duration-300 group-hover:-translate-y-2 bg-white">
-                      <Image
-                        src={imageSrc}
-                        alt={admin.name}
-                        fill
-                        sizes="(max-width: 768px) 192px, 256px"
-                        unoptimized={!isOptimizedImageSrc(imageSrc)}
-                        className="object-cover object-top"
-                      />
-                    </div>
-                  </div>
-
-                  <h3 className="text-2xl uppercase md:text-3xl text-center font-bold text-slate-800 mb-8 group-hover:text-blue-700 transition-colors">
-                    {admin.name}
-                  </h3>
-
-                  <Button
-                    type="button"
-                    onClick={() => handleSchedule(admin._id)}
-                    className="w-64 bg-blue-700 hover:bg-blue-800 cursor-pointer text-white uppercase text-xs rounded-full py-7 font-semibold transition-all hover:shadow-md active:scale-95 flex items-center justify-center gap-3"
-                  >
-                    <CalendarDays className="h-5 w-5" />
-                    Schedule Consultation
-                  </Button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        </h1>
+        <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">
+          Connect with our experts to schedule a one-on-one consultation, or
+          fill out a free form anytime from the menu.
+        </p>
       </div>
+
+      {!isReady ? (
+        <HeroMarqueeSkeleton />
+      ) : admins.length > 0 ? (
+        <div className="relative z-10 mx-auto mt-10 max-w-7xl md:mt-14">
+          <div className="relative overflow-hidden">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-white to-transparent sm:w-20"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-white to-transparent sm:w-20"
+            />
+
+            <Marquee
+              pauseOnHover
+              repeat={repeatCount}
+              className="py-3 [--gap:1.25rem]"
+              style={{ "--duration": `${durationSeconds}s` } as CSSProperties}
+            >
+              {admins.map((admin) => (
+                <SpecialistCard key={admin._id} admin={admin} />
+              ))}
+            </Marquee>
+          </div>
+
+          <p className="mt-4 text-center text-xs text-slate-400">
+            Hover to pause · Select a specialist to book online
+          </p>
+        </div>
+      ) : null}
     </section>
   );
 }

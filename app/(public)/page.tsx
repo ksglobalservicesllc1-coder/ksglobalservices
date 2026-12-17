@@ -13,7 +13,7 @@ export default async function Home() {
     : undefined;
 
   return (
-    <div className="bg-gray-200">
+    <div className="bg-white">
       <HeroSection initialAdmins={initialAdmins} />
       <WhyChooseUs />
       <OurServices />
