@@ -41,37 +41,37 @@ const features = [
 
 export default function WhyChooseUs() {
   return (
-    <div className="bg-white">
+    <div className="bg-slate-100/85">
       <section
         id="features"
-        className="relative block px-6 py-10 md:py-20 md:px-10 border-t border-b border-gray-100 bg-gray-50/50"
+        className="relative block px-4 sm:px-6 py-10 md:py-20 md:px-10 border-y border-slate-200/90 bg-slate-100/85"
       >
         <div className="relative mx-auto max-w-5xl text-center">
           <span className="text-blue-600 my-3 flex items-center justify-center font-bold uppercase tracking-widest text-sm">
             Trust & Excellence
           </span>
-          <h2 className="block w-full bg-gradient-to-b from-gray-900 to-gray-600 bg-clip-text font-bold text-transparent text-3xl sm:text-5xl">
+          <h2 className="block w-full bg-gradient-to-b from-slate-900 to-slate-600 bg-clip-text font-bold text-transparent text-3xl sm:text-5xl">
             WHY CLIENTS CHOOSE{" "}
             <span className="bg-gradient-to-b from-blue-900 to-blue-600 bg-clip-text text-transparent">
               KS GLOBAL SERVICES
             </span>
           </h2>
-          <p className="mx-auto my-4 w-full max-w-xl bg-transparent text-center font-medium leading-relaxed tracking-wide text-gray-500">
+          <p className="mx-auto my-4 w-full max-w-xl bg-transparent text-center font-medium leading-relaxed tracking-wide text-slate-600">
             We combine industry expertise with a client-first approach to
             deliver exceptional results with total reliability.
           </p>
         </div>
 
-        <div className="relative mx-auto max-w-7xl z-10 grid grid-cols-1 gap-8 pt-14 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="relative mx-auto max-w-7xl z-10 grid grid-cols-1 gap-5 pt-10 sm:gap-8 sm:pt-14 sm:grid-cols-2 lg:grid-cols-3">
           {features.map((feature, index) => (
             <div
               key={index}
               /* ADDED: active:scale-95 active:shadow-inner for mobile feedback.
                  Tailwind hover: handles desktop. 
               */
-              className="group cursor-pointer rounded-xl border border-gray-200 bg-white p-8 text-center shadow-sm transition-all duration-300 ease-in-out 
-                         hover:-translate-y-1 hover:shadow-md hover:border-blue-200/60 
-                         active:scale-95 active:bg-gray-50"
+              className="group cursor-pointer rounded-xl border border-slate-200/90 bg-white p-6 sm:p-8 text-center shadow-sm transition-all duration-300 ease-in-out 
+                         hover:-translate-y-1 hover:shadow-md hover:border-blue-300 hover:shadow-blue-900/5 
+                         active:scale-95 active:bg-slate-50"
             >
               <div
                 className="mx-auto flex h-14 w-14 items-center justify-center rounded-lg shadow-lg transition-all duration-500 ease-out group-hover:scale-105 group-active:scale-90"
@@ -82,10 +82,10 @@ export default function WhyChooseUs() {
               >
                 {feature.icon}
               </div>
-              <h3 className="mt-6 text-xl font-bold text-gray-800 transition-colors duration-300 group-hover:text-blue-700">
+              <h3 className="mt-6 text-xl font-bold text-slate-900 transition-colors duration-300 group-hover:text-blue-700">
                 {feature.title}
               </h3>
-              <p className="my-4 mb-0 font-normal leading-relaxed tracking-wide text-gray-600 transition-opacity duration-300 group-hover:text-gray-900">
+              <p className="my-4 mb-0 font-normal leading-relaxed tracking-wide text-slate-600 transition-opacity duration-300 group-hover:text-slate-900">
                 {feature.description}
               </p>
             </div>

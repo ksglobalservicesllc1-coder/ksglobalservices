@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const pathname = usePathname();
@@ -34,7 +35,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           <SidebarMenuItem>
             <SidebarMenuButton
               asChild
-              className="data-[slot=sidebar-menu-button]:!p-1.5"
+              className="font-semibold text-slate-800 hover:bg-slate-200/80 hover:text-slate-950 data-[slot=sidebar-menu-button]:!p-1.5"
             >
               <Link
                 href="/"
@@ -42,7 +43,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   if (isMobile) setOpenMobile(false);
                 }}
               >
-                KS Dashboard
+                <ArrowLeft className="size-4" />
+                <span>Back To Website</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

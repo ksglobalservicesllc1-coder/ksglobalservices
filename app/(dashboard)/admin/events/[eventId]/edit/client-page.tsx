@@ -34,18 +34,22 @@ export function EditEventClient({
   };
 
   return (
-    <div className="container mx-auto py-10 px-4 sm:px-6 lg:px-8 bg-blue-100">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold">Edit Service</h1>
-        <p className="text-muted-foreground mt-2">
-          Update your service settings
-        </p>
+    <div className="min-h-screen w-full bg-slate-200/85">
+      <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 md:py-10">
+        <div className="mb-8 border-b border-slate-300 pb-6">
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
+            Edit Service
+          </h1>
+          <p className="mt-1.5 text-sm font-medium text-slate-700 sm:text-base">
+            Update your service settings.
+          </p>
+        </div>
+        <EventForm
+          initialData={initialData}
+          onSubmit={onSubmit}
+          isSubmitting={isSubmitting}
+        />
       </div>
-      <EventForm
-        initialData={initialData}
-        onSubmit={onSubmit}
-        isSubmitting={isSubmitting}
-      />
     </div>
   );
 }

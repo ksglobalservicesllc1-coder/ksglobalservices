@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function CancelPage() {
   return (
     <div className="min-h-screen bg-white flex flex-col items-center">
-      <div className="flex-1 flex flex-col items-center justify-center px-6 py-12 max-w-4xl w-full text-center">
+      <div className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 py-12 max-w-4xl w-full text-center">
         {/* Warning/Cancel Icon */}
         <div className="mb-8 p-4 rounded-full bg-red-50">
           <XCircle className="w-16 h-16 text-red-500" />
@@ -20,7 +20,7 @@ export default function CancelPage() {
         <span className="text-red-600 font-bold uppercase tracking-[0.2em] text-sm mb-4">
           Request Cancelled
         </span>
-        <h1 className="text-4xl md:text-6xl font-bold text-gray-900 tracking-tight mb-6">
+        <h1 className="text-3xl sm:text-4xl md:text-6xl font-bold text-gray-900 tracking-tight mb-6">
           Changed your mind? <br />
           <span className="text-gray-400">That&apos;s okay.</span>
         </h1>
@@ -40,9 +40,11 @@ export default function CancelPage() {
               <MessageCircle className="w-5 h-5 text-gray-600" />
             </div>
             <h2 className="font-bold text-gray-900 mb-1">Need Help?</h2>
-            <div className="flex items-center gap-2">
-              <Mail className="w-5 h-5 text-gray-600" />
-              <p>Ksglobalservicesllc1@gmail.com</p>
+            <div className="flex flex-wrap items-center justify-center gap-2 max-w-full my-1">
+              <Mail className="w-5 h-5 shrink-0 text-gray-600" />
+              <p className="text-sm sm:text-base break-all">
+                Ksglobalservicesllc1@gmail.com
+              </p>
             </div>
             <p className="text-sm text-gray-500 text-center">
               Contact our support team if you encountered an error.

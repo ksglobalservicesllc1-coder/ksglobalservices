@@ -47,10 +47,10 @@ export function NavMain() {
 
   const getClass = (path: string) => {
     const isActive = pathname === path;
-    return `transition-colors duration-200 ${
+    return `transition-colors duration-200 font-semibold ${
       isActive
-        ? "bg-blue-700 text-white hover:bg-blue-800 hover:text-white"
-        : "hover:bg-blue-700 hover:text-white"
+        ? "bg-blue-700 text-white shadow-2xs hover:bg-blue-800 hover:text-white"
+        : "text-slate-700 hover:bg-slate-200/80 hover:text-slate-950"
     }`;
   };
 
@@ -110,7 +110,7 @@ export function NavMain() {
                   <CollapsibleTrigger asChild>
                     <SidebarMenuButton
                       tooltip="Bookings"
-                      className="transition-colors duration-200"
+                      className="font-semibold text-slate-700 transition-colors duration-200 hover:bg-slate-200/80 hover:text-slate-950"
                     >
                       <Timer />
                       <span>Bookings</span>

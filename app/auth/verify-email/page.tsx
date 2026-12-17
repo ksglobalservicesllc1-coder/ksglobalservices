@@ -72,7 +72,7 @@ export default function VerifyEmail() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
+    <div className="min-h-dvh py-6 flex items-center justify-center bg-gray-50 px-4">
       <div className="w-full max-w-md rounded-xl bg-white p-6 shadow text-center">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-blue-100">
           <Mail className="h-6 w-6 text-blue-600" />
@@ -84,7 +84,7 @@ export default function VerifyEmail() {
 
         <p className="mt-2 text-sm text-gray-600">
           We’ve sent a verification link to{" "}
-          <span className="font-semibold text-gray-900">{email}</span>. {<br />}{" "}
+          <span className="font-semibold text-gray-900 break-all">{email}</span>. {<br />}{" "}
           Go click the link that is sent in your email to activate your account.
         </p>
 
@@ -95,7 +95,7 @@ export default function VerifyEmail() {
         <button
           onClick={handleResend}
           disabled={loading || cooldown > 0}
-          className="mt-6 w-full rounded-md border cursor-pointer border-gray-300 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+          className="mt-6 w-full rounded-md border cursor-pointer border-gray-300 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50"
         >
           {loading
             ? "Sending..."

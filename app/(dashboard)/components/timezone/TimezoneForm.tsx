@@ -83,7 +83,7 @@ export function TimezoneForm() {
           control={form.control}
           name="timezone"
           render={({ field }) => (
-            <FormItem>
+            <FormItem className="min-w-0">
               <FormLabel>Select Timezone</FormLabel>
               <Select
                 onValueChange={field.onChange}
@@ -91,11 +91,14 @@ export function TimezoneForm() {
                 disabled={isPending}
               >
                 <FormControl>
-                  <SelectTrigger className="w-full cursor-pointer">
+                  <SelectTrigger className="w-full min-w-0 overflow-hidden cursor-pointer">
                     <SelectValue placeholder="Select a timezone" />
                   </SelectTrigger>
                 </FormControl>
-                <SelectContent position="popper">
+                <SelectContent
+                  position="popper"
+                  className="max-w-[calc(100vw-2rem)]"
+                >
                   {TIMEZONES.map((tz) => (
                     <SelectItem className="cursor-pointer" key={tz} value={tz}>
                       {TIMEZONE_LABELS[tz] ?? tz}

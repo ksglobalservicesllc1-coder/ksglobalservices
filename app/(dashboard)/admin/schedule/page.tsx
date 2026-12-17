@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { SchedulePageSkeleton } from "@/components/skeletons/PageSkeletons";
 
 import { DayScheduleGrid } from "@/app/(dashboard)/components/schedule/DayScheduleGrid";
 import {
@@ -171,49 +171,50 @@ export default function SchedulePage() {
   };
 
   if (isLoading && schedules.size === 0) {
-    return (
-      <div className="flex items-center justify-center mx-auto min-h-screen">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    );
+    return <SchedulePageSkeleton />;
   }
 
   return (
-    <div className="container mx-auto py-8 px-4 bg-blue-100">
-      <div className="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold">Schedule Management</h1>
-          <p className="text-muted-foreground mt-1">
-            Manage your availability by adding multiple time slots for each day
-          </p>
+    <div className="min-h-screen w-full bg-slate-200/85">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 md:py-10 lg:px-8">
+        <div className="mb-8 flex flex-col justify-between gap-4 border-b border-slate-300 pb-6 sm:flex-row sm:items-end">
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
+              Schedule Management
+            </h1>
+            <p className="mt-1.5 text-sm font-medium text-slate-700 sm:text-base">
+              Manage your availability by adding multiple time slots for each
+              day.
+            </p>
+          </div>
+          <TimezoneForm />
         </div>
-        <TimezoneForm />
-      </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-        {DAYS_OF_WEEK.map((day) => {
-          const schedule = schedules.get(day);
-          const timeSlots = schedule?.timeSlots || [];
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {DAYS_OF_WEEK.map((day) => {
+            const schedule = schedules.get(day);
+            const timeSlots = schedule?.timeSlots || [];
 
-          return (
-            <DayScheduleGrid
-              key={day}
-              dayOfWeek={day}
-              timeSlots={timeSlots}
-              onAddSlot={(slot) => handleAddSlot(day, slot)}
-              onUpdateSlot={(slotIdOrIndex, slot) =>
-                handleUpdateSlot(day, slotIdOrIndex, slot)
-              }
-              onRemoveSlot={(slotIdOrIndex) =>
-                handleRemoveSlot(day, slotIdOrIndex)
-              }
-              onToggleSlot={(slotIdOrIndex, isEnabled) =>
-                handleToggleSlot(day, slotIdOrIndex, isEnabled)
-              }
-              isLoading={isLoading}
-            />
-          );
-        })}
+            return (
+              <DayScheduleGrid
+                key={day}
+                dayOfWeek={day}
+                timeSlots={timeSlots}
+                onAddSlot={(slot) => handleAddSlot(day, slot)}
+                onUpdateSlot={(slotIdOrIndex, slot) =>
+                  handleUpdateSlot(day, slotIdOrIndex, slot)
+                }
+                onRemoveSlot={(slotIdOrIndex) =>
+                  handleRemoveSlot(day, slotIdOrIndex)
+                }
+                onToggleSlot={(slotIdOrIndex, isEnabled) =>
+                  handleToggleSlot(day, slotIdOrIndex, isEnabled)
+                }
+                isLoading={isLoading}
+              />
+            );
+          })}
+        </div>
       </div>
     </div>
   );

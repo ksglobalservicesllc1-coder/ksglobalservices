@@ -17,20 +17,23 @@ import {
   Globe,
   ChevronRight,
   ChevronDown,
-  Info,
+  ArrowLeft,
   X,
   BriefcaseBusiness,
 } from "lucide-react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { authClient } from "@/lib/auth/auth-client";
 import { useEffect, useState, useRef, useCallback } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { createSlug } from "@/lib/slug";
+import { Skeleton } from "@/components/ui/skeleton";
+import { optimizeCloudinaryUrl } from "@/lib/image-utils";
 
 interface MenuItem {
   title: string;
+  code?: string;
   url: string;
   description?: string;
   icon?: React.ReactNode;
@@ -46,38 +49,72 @@ interface NavbarProps {
   };
 }
 
-// ─── Desktop Dropdown (click-toggle, touch-safe) ───────────────────────────
+// ─── Helpers ────────────────────────────────────────────────────────────────
 
-function DesktopDropdown({ item }: { item: MenuItem }) {
+function isMenuItemActive(item: MenuItem, pathname: string): boolean {
+  if (item.items) {
+    return item.items.some((subItem) => isMenuItemActive(subItem, pathname));
+  }
+  if (!item.url || item.url === "#") {
+    return false;
+  }
+  const basePath = item.url.split("?")[0];
+  if (basePath === "/") {
+    return pathname === "/";
+  }
+  return pathname === basePath || pathname.startsWith(`${basePath}/`);
+}
+
+// ─── Desktop Dropdown (unified pointer/touch-safe, in-panel drill-down) ─────
+
+function DesktopDropdown({
+  item,
+  pathname,
+}: {
+  item: MenuItem;
+  pathname: string;
+}) {
   const [open, setOpen] = useState(false);
+  const [activeSubmenu, setActiveSubmenu] = useState<MenuItem | null>(null);
   const ref = useRef<HTMLLIElement>(null);
+  const isActive = isMenuItemActive(item, pathname);
 
-  // Close on outside click / touch or Escape
+  const closeDropdown = useCallback(() => {
+    setOpen(false);
+    setActiveSubmenu(null);
+  }, []);
+
+  // Close on outside pointer interaction (mouse, trackpad, touch, Apple Pencil) or Escape
   useEffect(() => {
-    const handler = (e: MouseEvent | TouchEvent) => {
+    const handlePointerDown = (e: PointerEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) {
-        setOpen(false);
+        closeDropdown();
       }
     };
-    const keyHandler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        closeDropdown();
+      }
     };
-    document.addEventListener("mousedown", handler);
-    document.addEventListener("touchstart", handler);
-    document.addEventListener("keydown", keyHandler);
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.removeEventListener("mousedown", handler);
-      document.removeEventListener("touchstart", handler);
-      document.removeEventListener("keydown", keyHandler);
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
     };
-  }, []);
+  }, [closeDropdown]);
 
   if (!item.items) {
     return (
       <li>
         <Link
           href={item.url}
-          className="flex items-center gap-1 px-4 py-2 text-sm font-semibold text-slate-600 hover:text-blue-600 rounded-lg transition-colors hover:bg-blue-50/50"
+          className={cn(
+            "flex items-center gap-1.5 px-3.5 py-2 text-sm rounded-lg transition-colors touch-manipulation",
+            isActive
+              ? "font-semibold text-blue-700 bg-blue-100/80"
+              : "font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-200/80",
+          )}
         >
           {item.title}
         </Link>
@@ -89,144 +126,147 @@ function DesktopDropdown({ item }: { item: MenuItem }) {
     <li ref={ref} className="relative">
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          if (open) {
+            closeDropdown();
+          } else {
+            setActiveSubmenu(null);
+            setOpen(true);
+          }
+        }}
         className={cn(
-          "flex items-center gap-1 px-4 py-2 text-sm font-semibold rounded-lg transition-colors",
-          open
-            ? "text-blue-600 bg-blue-50"
-            : "text-slate-600 hover:text-blue-600 hover:bg-blue-50/50",
+          "flex items-center gap-1.5 px-3.5 py-2 text-sm rounded-lg transition-colors cursor-pointer touch-manipulation",
+          open || isActive
+            ? "font-semibold text-blue-700 bg-blue-100/80"
+            : "font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-200/80",
         )}
         aria-expanded={open}
       >
         {item.title}
         <ChevronDown
           className={cn(
-            "size-4 opacity-50 transition-transform duration-200",
-            open && "rotate-180",
+            "size-3.5 text-slate-400 transition-transform duration-200",
+            open && "rotate-180 text-blue-600",
           )}
         />
       </button>
 
       {open && (
         <div className="absolute left-1/2 -translate-x-1/2 top-full pt-2 z-50">
-          <div className="w-80 bg-white rounded-xl shadow-[0_10px_40px_rgba(0,0,0,0.08)] border border-slate-100 p-2">
-            {item.items.map((subItem) => (
-              <DesktopSubItem
-                key={subItem.title}
-                subItem={subItem}
-                closeParent={() => setOpen(false)}
-              />
-            ))}
+          <div
+            className={cn(
+              "max-w-[calc(100vw-2rem)] bg-white rounded-xl shadow-lg shadow-slate-900/10 border border-slate-200/90 overflow-hidden transition-[width] duration-200",
+              activeSubmenu ? "w-[340px] sm:w-[620px]" : "w-[340px] sm:w-[380px]",
+            )}
+          >
+            {activeSubmenu ? (
+              <div>
+                <div className="border-b border-slate-200/80 px-2 py-2 flex items-center justify-between gap-2 bg-slate-50/70">
+                  <button
+                    type="button"
+                    onClick={() => setActiveSubmenu(null)}
+                    className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200/75 hover:text-slate-950 transition-colors cursor-pointer touch-manipulation"
+                  >
+                    <ArrowLeft className="size-3.5" />
+                    All Forms
+                  </button>
+                  <span className="text-[11px] font-medium text-slate-500 px-2">
+                    {activeSubmenu.items?.length ?? 0} forms
+                  </span>
+                </div>
+
+                <div className="px-3 pt-2.5 pb-1.5">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">
+                    {activeSubmenu.title}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 p-2 max-h-[calc(100dvh-10rem)] overflow-y-auto overscroll-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+                  {activeSubmenu.items?.map((deepItem) => (
+                    <Link
+                      key={deepItem.title}
+                      href={deepItem.url}
+                      onClick={closeDropdown}
+                      className="group/form flex items-center gap-3 rounded-lg px-2.5 py-2 transition-colors hover:bg-blue-100 touch-manipulation"
+                    >
+                      {deepItem.code && (
+                        <span className="w-14 shrink-0 text-center rounded-md border border-blue-200/80 bg-blue-50 px-1.5 py-0.5 text-[11px] font-semibold tracking-wide text-blue-800 group-hover/form:border-blue-300 group-hover/form:bg-white">
+                          {deepItem.code}
+                        </span>
+                      )}
+                      <span className="min-w-0 flex-1 text-xs font-medium text-slate-800 group-hover/form:text-blue-950 leading-snug">
+                        {deepItem.title}
+                      </span>
+                      <ChevronRight className="size-3.5 shrink-0 text-slate-300 transition-transform group-hover/form:translate-x-0.5 group-hover/form:text-blue-700" />
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="p-1.5 space-y-0.5">
+                {item.items.map((subItem) =>
+                  subItem.items ? (
+                    <button
+                      key={subItem.title}
+                      type="button"
+                      onClick={() => setActiveSubmenu(subItem)}
+                      className="flex items-center justify-between gap-3 w-full p-2.5 rounded-lg hover:bg-slate-200/75 transition-colors text-left cursor-pointer touch-manipulation"
+                    >
+                      <div className="flex items-start gap-3 min-w-0">
+                        {subItem.icon && (
+                          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
+                            {subItem.icon}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-slate-900">
+                            {subItem.title}
+                          </div>
+                          {subItem.description && (
+                            <p className="text-xs text-slate-500 leading-snug mt-0.5">
+                              {subItem.description}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
+                          {subItem.items.length} forms
+                        </span>
+                        <ChevronRight className="size-4 text-slate-400 shrink-0" />
+                      </div>
+                    </button>
+                  ) : (
+                    <Link
+                      key={subItem.title}
+                      href={subItem.url}
+                      onClick={closeDropdown}
+                      className="flex items-start gap-3 p-2.5 rounded-lg hover:bg-slate-200/75 transition-colors touch-manipulation"
+                    >
+                      {subItem.icon && (
+                        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
+                          {subItem.icon}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-slate-900">
+                          {subItem.title}
+                        </div>
+                        {subItem.description && (
+                          <p className="text-xs text-slate-500 leading-snug mt-0.5">
+                            {subItem.description}
+                          </p>
+                        )}
+                      </div>
+                    </Link>
+                  ),
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
     </li>
-  );
-}
-
-// ─── Desktop Sub-Item with adaptive Level-2 flyout ─────────────────────────
-
-function DesktopSubItem({
-  subItem,
-  closeParent,
-}: {
-  subItem: MenuItem;
-  closeParent: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  // "right" or "left" — computed on open so we don't clip the viewport
-  const [flyoutSide, setFlyoutSide] = useState<"right" | "left">("right");
-
-  const handleToggle = useCallback(() => {
-    if (!open && ref.current) {
-      const rect = ref.current.getBoundingClientRect();
-      // If less than 300px to the right of the viewport, fly left instead
-      setFlyoutSide(window.innerWidth - rect.right < 300 ? "left" : "right");
-    }
-    setOpen((v) => !v);
-  }, [open]);
-
-  if (!subItem.items) {
-    return (
-      <Link
-        href={subItem.url}
-        onClick={closeParent}
-        className="flex items-center gap-3 p-3 rounded-lg hover:bg-blue-50 transition-colors"
-      >
-        {subItem.icon}
-        <div>
-          <div className="text-sm font-bold text-slate-800">
-            {subItem.title}
-          </div>
-          {subItem.description && (
-            <p className="text-[10px] text-slate-500 leading-tight">
-              {subItem.description}
-            </p>
-          )}
-        </div>
-      </Link>
-    );
-  }
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={handleToggle}
-        className={cn(
-          "flex items-center justify-between gap-3 w-full p-3 rounded-lg transition-colors text-left",
-          open ? "bg-blue-50" : "hover:bg-blue-50",
-        )}
-        aria-expanded={open}
-      >
-        <div className="flex items-center gap-3">
-          {subItem.icon}
-          <div>
-            <div className="text-sm font-bold text-slate-800">
-              {subItem.title}
-            </div>
-            {subItem.description && (
-              <p className="text-[10px] text-slate-500 leading-tight">
-                {subItem.description}
-              </p>
-            )}
-          </div>
-        </div>
-        <ChevronRight
-          className={cn(
-            "size-4 text-slate-400 transition-transform duration-200 shrink-0",
-            open && "rotate-90",
-          )}
-        />
-      </button>
-
-      {open && (
-        <div
-          className={cn(
-            "absolute top-0 pt-0 z-50",
-            flyoutSide === "right" ? "left-full pl-2" : "right-full pr-2",
-          )}
-        >
-          <div className="w-72 bg-white rounded-xl shadow-[10px_10px_40px_rgba(0,0,0,0.12)] border border-slate-100 p-2 max-h-[450px] overflow-y-auto">
-            {subItem.items.map((deepItem) => (
-              <Link
-                key={deepItem.title}
-                href={deepItem.url}
-                onClick={() => {
-                  setOpen(false);
-                  closeParent();
-                }}
-                className="flex items-center gap-3 p-2.5 text-[11px] font-bold text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-all border-l-2 border-transparent hover:border-blue-500"
-              >
-                <Info className="size-3 text-blue-400 shrink-0" />
-                {deepItem.title}
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -290,55 +330,68 @@ const Navbar = ({
           url: "#",
           items: [
             {
-              title: "Form I-90 – Green Card Replacement",
+              code: "I-90",
+              title: "Green Card Replacement",
               url: "/forms/immigration-uscis-support?form=form-i-90",
             },
             {
-              title: "Form I-129f – Fiancé(E) / K-1 Visa",
+              code: "I-129F",
+              title: "Fiancé(e) / K-1 Visa",
               url: "/forms/immigration-uscis-support?form=form-i-129f",
             },
             {
-              title: "Form I-130 – Petition For Alien Relative",
+              code: "I-130",
+              title: "Petition for Alien Relative",
               url: "/forms/immigration-uscis-support?form=form-i-130",
             },
             {
-              title: "Form I-130a – Spouse Beneficiary Information",
+              code: "I-130A",
+              title: "Spouse Beneficiary Information",
               url: "/forms/immigration-uscis-support?form=form-i-130a",
             },
             {
-              title: "Form I-131 – Travel Document / Advance Parole",
+              code: "I-131",
+              title: "Travel Document / Advance Parole",
               url: "/forms/immigration-uscis-support?form=form-i-131",
             },
             {
-              title: "Form I-485 – Adjustment Of Status",
+              code: "I-485",
+              title: "Adjustment of Status",
               url: "/forms/immigration-uscis-support?form=form-i-485",
             },
             {
-              title: "Form I-589 – Asylum Application",
+              code: "I-589",
+              title: "Asylum Application",
               url: "/forms/immigration-uscis-support?form=form-i-589",
             },
             {
-              title: "Form I-751 – Remove Conditions On Green Card",
+              code: "I-751",
+              title: "Remove Conditions on Green Card",
               url: "/forms/immigration-uscis-support?form=form-i-751",
             },
             {
-              title: "Form I-765 – Work Permit Application",
+              code: "I-765",
+              title: "Work Permit Application",
               url: "/forms/immigration-uscis-support?form=form-i-765",
             },
             {
-              title: "Form I-821 – Temporary Protected Status (TPS)",
+              code: "I-821",
+              title: "Temporary Protected Status (TPS)",
               url: "/forms/immigration-uscis-support?form=form-i-821",
             },
             {
-              title: "Form I-864 – Affidavit Of Support (Sponsorship)",
+              code: "I-864",
+              title: "Affidavit of Support (Sponsorship)",
               url: "/forms/immigration-uscis-support?form=form-i-864",
             },
             {
-              title: "Form N-400 – U.S. Citizenship (Naturalization)",
+              code: "N-400",
+              title: "U.S. Citizenship (Naturalization)",
               url: "/forms/immigration-uscis-support?form=form-n-400",
             },
             {
-              title: "Form N-600 – Certificate Of Citizenship",
+              code: "N-600",
+              title: "Certificate of Citizenship",
               url: "/forms/immigration-uscis-support?form=form-n-600",
             },
           ],
@@ -384,6 +437,7 @@ const Navbar = ({
   },
 }: NavbarProps) => {
   const router = useRouter();
+  const pathname = usePathname() ?? "/";
   const [user, setUser] = useState<NavbarUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -491,18 +545,17 @@ const Navbar = ({
   };
 
   return (
-    <header
-      className={cn(
-        // Changed lg: → xl: so iPads (768–1279px) always get the mobile drawer
-        "sticky top-0 z-50 w-full transition-all duration-300",
-        isScrolled
-          ? "border-b bg-white/95 backdrop-blur-md py-2 shadow-sm"
-          : "bg-transparent py-4",
-      )}
-    >
-      <div className="container max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <>
+      <header
+        className={cn(
+          // Changed lg: → xl: so iPads (768–1279px) always get the mobile drawer
+          "sticky top-0 z-50 w-full h-16 md:h-[72px] bg-white/95 backdrop-blur-md border-b transition-shadow duration-200",
+          isScrolled ? "border-slate-200 shadow-xs" : "border-slate-200/70",
+        )}
+      >
+      <div className="container max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8">
         {/* ── Changed lg: → xl: throughout the desktop nav ── */}
-        <nav className="flex items-center justify-between xl:grid xl:grid-cols-3">
+        <nav className="flex h-full items-center justify-between xl:grid xl:grid-cols-3">
           {/* Logo */}
           <div className="flex items-center">
             <Link href={logo.url} className="flex items-center gap-2">
@@ -521,7 +574,11 @@ const Navbar = ({
           <div className="hidden xl:flex justify-center">
             <ul className="flex items-center gap-1">
               {menu.map((item) => (
-                <DesktopDropdown key={item.title} item={item} />
+                <DesktopDropdown
+                  key={item.title}
+                  item={item}
+                  pathname={pathname}
+                />
               ))}
             </ul>
           </div>
@@ -529,7 +586,7 @@ const Navbar = ({
           {/* User Auth — xl+ only */}
           <div className="hidden xl:flex justify-end items-center gap-3">
             {isLoading ? (
-              <div className="h-9 w-20 bg-slate-100 animate-pulse rounded-lg" />
+              <Skeleton className="h-9 w-24 rounded-lg" />
             ) : user ? (
               <UserMenu
                 user={user}
@@ -541,13 +598,13 @@ const Navbar = ({
               <div className="flex items-center gap-2">
                 <Link
                   href={auth.login.url}
-                  className="text-sm font-bold text-slate-600 hover:text-blue-600 px-4 cursor-pointer"
+                  className="text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100/70 px-3.5 py-2 rounded-lg transition-colors cursor-pointer"
                 >
                   Log in
                 </Link>
                 <Link
                   href={auth.signup.url}
-                  className="bg-blue-600 text-white text-sm font-bold cursor-pointer px-5 py-2.5 rounded-lg hover:bg-blue-700 transition-all shadow-md shadow-blue-100"
+                  className="bg-blue-700 text-white text-sm font-semibold cursor-pointer px-4 py-2 rounded-lg hover:bg-blue-800 transition-colors shadow-2xs"
                 >
                   Sign up
                 </Link>
@@ -566,14 +623,15 @@ const Navbar = ({
                 }
                 setIsMobileMenuOpen(true);
               }}
-              className="p-2 text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200 transition-colors"
+              className="p-2.5 text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
               aria-label="Open menu"
             >
-              <Menu className="size-6" />
+              <Menu className="size-5" />
             </button>
           </div>
         </nav>
       </div>
+      </header>
 
       {/* Mobile Drawer Overlay */}
       <div
@@ -590,191 +648,199 @@ const Navbar = ({
       <div
         ref={mobileMenuRef}
         className={cn(
-          "fixed inset-y-0 right-0 w-full max-w-sm bg-white transition-transform duration-300 ease-out xl:hidden z-[101]",
-          isMobileMenuOpen ? "translate-x-0" : "translate-x-full",
+          "fixed inset-y-0 right-0 h-dvh w-full max-w-sm bg-white border-l border-slate-200 shadow-2xl transition-transform duration-300 ease-out xl:hidden z-[101]",
+          isMobileMenuOpen
+            ? "translate-x-0 visible"
+            : "translate-x-full invisible pointer-events-none",
         )}
       >
         <div className="flex flex-col h-full">
-          <div className="flex items-center justify-between p-5 border-b">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
             <Link href={logo.url} onClick={closeMobileMenu}>
               <Image
                 src={logo.src}
                 width={128}
                 height={40}
-                className="w-20 h-auto"
+                className="w-24 h-auto"
                 alt={logo.alt}
               />
             </Link>
             <button
               type="button"
               onClick={closeMobileMenu}
-              className="p-2 text-slate-400 bg-slate-50 rounded-full hover:bg-slate-100 transition-colors"
+              className="p-2.5 text-slate-500 bg-slate-50 border border-slate-200/80 rounded-lg hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
               aria-label="Close menu"
             >
-              <X className="size-6" />
+              <X className="size-5" />
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
+          <div className="flex-1 overflow-y-auto overscroll-contain p-4 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
             <ul className="space-y-1">
-              {menu.map((item) => (
-                <li key={item.title} className="py-1">
-                  {item.items ? (
-                    <div className="space-y-1">
-                      <button
-                        type="button"
-                        onClick={() => toggleMobileMenu(item.title)}
-                        className={cn(
-                          "flex items-center justify-between w-full p-3.5 rounded-xl transition-all",
-                          openMobileMenus.includes(item.title)
-                            ? "bg-blue-50 text-blue-600"
-                            : "text-slate-800 hover:bg-slate-50",
-                        )}
-                      >
-                        <span className="text-lg font-bold">{item.title}</span>
-                        <ChevronDown
+              {menu.map((item) => {
+                const isItemOpen = openMobileMenus.includes(item.title);
+                return (
+                  <li key={item.title} className="py-0.5">
+                    {item.items ? (
+                      <div className="space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => toggleMobileMenu(item.title)}
+                          aria-expanded={isItemOpen}
                           className={cn(
-                            "size-5 transition-transform duration-300",
-                            openMobileMenus.includes(item.title) &&
-                              "rotate-180",
+                            "flex items-center justify-between w-full px-3.5 py-3 rounded-xl transition-colors cursor-pointer touch-manipulation",
+                            isItemOpen
+                              ? "bg-blue-50 text-blue-700"
+                              : "text-slate-900 hover:bg-slate-100",
                           )}
-                        />
-                      </button>
+                        >
+                          <span className="text-base font-semibold">
+                            {item.title}
+                          </span>
+                          <ChevronDown
+                            className={cn(
+                              "size-4 text-slate-400 transition-transform duration-200",
+                              isItemOpen && "rotate-180 text-blue-600",
+                            )}
+                          />
+                        </button>
 
-                      <div
-                        className={cn(
-                          "overflow-hidden transition-all duration-300",
-                          openMobileMenus.includes(item.title)
-                            ? "max-h-[2000px] opacity-100 mb-4"
-                            : "max-h-0 opacity-0",
-                        )}
-                      >
-                        <ul className="mt-1 space-y-1 px-2">
-                          {item.items.map((subItem) => (
-                            <li key={subItem.title}>
-                              {subItem.items ? (
-                                <div className="rounded-xl border border-blue-100/50 bg-slate-50/50 overflow-hidden my-1">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      toggleMobileMenu(subItem.title)
-                                    }
-                                    className="flex items-center justify-between w-full p-4 text-left"
-                                  >
-                                    <div className="flex items-center gap-3">
-                                      <div className="p-2 bg-white rounded-lg shadow-sm">
+                        {isItemOpen && (
+                          <ul className="mt-1 space-y-1 px-1.5">
+                            {item.items.map((subItem) => {
+                              const isSubOpen = openMobileMenus.includes(
+                                subItem.title,
+                              );
+                              return (
+                                <li key={subItem.title}>
+                                  {subItem.items ? (
+                                    <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 overflow-hidden my-1">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          toggleMobileMenu(subItem.title)
+                                        }
+                                        aria-expanded={isSubOpen}
+                                        className="flex items-center justify-between gap-2 w-full p-3.5 text-left cursor-pointer touch-manipulation"
+                                      >
+                                        <div className="flex items-center gap-3 min-w-0">
+                                          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
+                                            {subItem.icon}
+                                          </div>
+                                          <div className="min-w-0">
+                                            <span className="block text-sm font-semibold text-slate-900">
+                                              {subItem.title}
+                                            </span>
+                                            <span className="inline-block mt-0.5 rounded-full bg-blue-100/80 px-2 py-0.5 text-[11px] font-medium text-blue-700">
+                                              {subItem.items.length} forms
+                                            </span>
+                                          </div>
+                                        </div>
+                                        <ChevronRight
+                                          className={cn(
+                                            "size-4 text-slate-400 transition-transform shrink-0",
+                                            isSubOpen && "rotate-90 text-blue-600",
+                                          )}
+                                        />
+                                      </button>
+                                      {isSubOpen && (
+                                        <div className="border-t border-slate-200/80 bg-white p-1.5 space-y-0.5">
+                                          {subItem.items.map((deep) => (
+                                            <Link
+                                              key={deep.title}
+                                              href={deep.url}
+                                              onClick={closeMobileMenu}
+                                              className="flex items-center gap-3 min-h-[44px] px-2.5 py-2 rounded-lg transition-colors hover:bg-blue-100 active:bg-blue-100 touch-manipulation"
+                                            >
+                                              {deep.code && (
+                                                <span className="w-14 shrink-0 text-center rounded-md border border-blue-200/80 bg-blue-50 px-1.5 py-0.5 text-[11px] font-semibold tracking-wide text-blue-800">
+                                                  {deep.code}
+                                                </span>
+                                              )}
+                                              <span className="min-w-0 flex-1 text-xs font-medium text-slate-800 leading-snug">
+                                                {deep.title}
+                                              </span>
+                                            </Link>
+                                          ))}
+                                        </div>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <Link
+                                      href={subItem.url}
+                                      onClick={closeMobileMenu}
+                                      className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-100 active:bg-slate-100 transition-colors touch-manipulation"
+                                    >
+                                      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
                                         {subItem.icon}
                                       </div>
-                                      <span className="text-sm font-bold text-slate-700">
-                                        {subItem.title}
-                                      </span>
-                                    </div>
-                                    <ChevronRight
-                                      className={cn(
-                                        "size-4 text-slate-400 transition-transform",
-                                        openMobileMenus.includes(
-                                          subItem.title,
-                                        ) && "rotate-90",
-                                      )}
-                                    />
-                                  </button>
-                                  <div
-                                    className={cn(
-                                      "overflow-hidden transition-all duration-300 bg-white/60",
-                                      openMobileMenus.includes(subItem.title)
-                                        ? "max-h-[1000px] border-t border-blue-50"
-                                        : "max-h-0",
-                                    )}
-                                  >
-                                    <div className="grid grid-cols-1 gap-0.5 p-2">
-                                      {subItem.items.map((deep) => (
-                                        <Link
-                                          key={deep.title}
-                                          href={deep.url}
-                                          onClick={closeMobileMenu}
-                                          className="flex items-center gap-3 p-3 text-[12px] font-bold text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                                        >
-                                          <div className="size-1.5 rounded-full bg-blue-400" />
-                                          {deep.title}
-                                        </Link>
-                                      ))}
-                                    </div>
-                                  </div>
-                                </div>
-                              ) : (
-                                <Link
-                                  href={subItem.url}
-                                  onClick={closeMobileMenu}
-                                  className="flex items-center gap-4 p-4 rounded-xl hover:bg-blue-50 transition-all group"
-                                >
-                                  <div className="p-2 bg-white rounded-lg shadow-sm group-hover:scale-110 transition-transform">
-                                    {subItem.icon}
-                                  </div>
-                                  <div>
-                                    <div className="text-sm font-bold text-slate-800">
-                                      {subItem.title}
-                                    </div>
-                                    {subItem.description && (
-                                      <p className="text-[11px] text-slate-500 line-clamp-1">
-                                        {subItem.description}
-                                      </p>
-                                    )}
-                                  </div>
-                                </Link>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
+                                      <div className="min-w-0">
+                                        <div className="text-sm font-semibold text-slate-900">
+                                          {subItem.title}
+                                        </div>
+                                        {subItem.description && (
+                                          <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">
+                                            {subItem.description}
+                                          </p>
+                                        )}
+                                      </div>
+                                    </Link>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
                       </div>
-                    </div>
-                  ) : (
-                    <Link
-                      href={item.url}
-                      onClick={closeMobileMenu}
-                      className="block p-3.5 text-lg font-bold text-slate-800 rounded-xl hover:bg-slate-50 transition-colors"
-                    >
-                      {item.title}
-                    </Link>
-                  )}
-                </li>
-              ))}
+                    ) : (
+                      <Link
+                        href={item.url}
+                        onClick={closeMobileMenu}
+                        className="block px-3.5 py-3 text-base font-semibold text-slate-900 rounded-xl hover:bg-slate-100 transition-colors touch-manipulation"
+                      >
+                        {item.title}
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </div>
 
-          <div className="p-6 border-t bg-slate-50/80">
+          <div className="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] border-t border-slate-200 bg-slate-50/80">
             {user ? (
-              <div className="grid grid-cols-1 gap-3">
+              <div className="grid grid-cols-1 gap-2.5">
                 <button
                   type="button"
                   onClick={() => {
                     router.push("/dashboard");
                     closeMobileMenu();
                   }}
-                  className="flex items-center justify-center gap-2 w-full p-3.5 bg-white border border-slate-200 rounded-xl font-bold text-slate-700 shadow-sm hover:bg-slate-50 transition-colors"
+                  className="flex items-center justify-center gap-2 w-full p-3 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 shadow-2xs hover:bg-slate-50 transition-colors cursor-pointer"
                 >
-                  <LayoutDashboard className="size-5 text-blue-500" /> Dashboard
+                  <LayoutDashboard className="size-4 text-blue-600" /> Dashboard
                 </button>
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="flex items-center justify-center gap-2 w-full p-3.5 bg-red-50 text-red-600 rounded-xl font-bold hover:bg-red-100 transition-colors"
+                  className="flex items-center justify-center gap-2 w-full p-3 bg-red-50 text-red-600 rounded-xl text-sm font-semibold hover:bg-red-100 transition-colors cursor-pointer"
                 >
-                  <LogOut className="size-5" /> Logout
+                  <LogOut className="size-4" /> Log out
                 </button>
               </div>
             ) : (
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-2.5">
                 <Link
                   href={auth.login.url}
                   onClick={closeMobileMenu}
-                  className="flex items-center justify-center p-3.5 border border-slate-200 bg-white rounded-xl font-bold text-slate-700 shadow-sm hover:bg-slate-50 transition-colors"
+                  className="flex items-center justify-center p-3 border border-slate-200 bg-white rounded-xl text-sm font-semibold text-slate-800 shadow-2xs hover:bg-slate-50 transition-colors"
                 >
                   Log in
                 </Link>
                 <Link
                   href={auth.signup.url}
                   onClick={closeMobileMenu}
-                  className="flex items-center justify-center p-3.5 bg-blue-600 text-white rounded-xl font-bold shadow-lg shadow-blue-200 hover:bg-blue-700 transition-colors"
+                  className="flex items-center justify-center p-3 bg-blue-700 text-white rounded-xl text-sm font-semibold hover:bg-blue-800 transition-colors"
                 >
                   Sign up
                 </Link>
@@ -783,7 +849,7 @@ const Navbar = ({
           </div>
         </div>
       </div>
-    </header>
+    </>
   );
 };
 
@@ -802,21 +868,26 @@ function UserMenu({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const firstName =
+    user?.name?.trim().split(/\s+/)[0] ||
+    user?.email?.split("@")[0] ||
+    "Account";
+  const avatarSrc = user?.image
+    ? optimizeCloudinaryUrl(user.image, 96)
+    : undefined;
 
   useEffect(() => {
-    const handler = (e: MouseEvent | TouchEvent) => {
+    const handler = (e: PointerEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node))
         setOpen(false);
     };
     const keyHandler = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
-    document.addEventListener("mousedown", handler);
-    document.addEventListener("touchstart", handler);
+    document.addEventListener("pointerdown", handler);
     document.addEventListener("keydown", keyHandler);
     return () => {
-      document.removeEventListener("mousedown", handler);
-      document.removeEventListener("touchstart", handler);
+      document.removeEventListener("pointerdown", handler);
       document.removeEventListener("keydown", keyHandler);
     };
   }, []);
@@ -826,14 +897,14 @@ function UserMenu({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-2 p-1 rounded-full hover:bg-slate-100 transition-colors"
+        className="flex items-center gap-2 rounded-full border border-slate-200/90 bg-white py-1 pl-1 pr-2.5 hover:border-slate-300 hover:bg-slate-50 transition-colors cursor-pointer"
         aria-expanded={open}
         aria-label="User menu"
       >
-        <div className="h-9 w-9 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 font-bold text-sm overflow-hidden">
-          {user?.image ? (
+        <div className="h-8 w-8 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-700 font-semibold text-xs overflow-hidden">
+          {avatarSrc ? (
             <img
-              src={user.image}
+              src={avatarSrc}
               alt="Avatar"
               className="h-full w-full object-cover object-top"
             />
@@ -841,31 +912,47 @@ function UserMenu({
             getInitials(user?.name || user?.email || "")
           )}
         </div>
+        <span className="text-sm font-medium text-slate-700 max-w-[120px] truncate">
+          {firstName}
+        </span>
+        <ChevronDown
+          className={cn(
+            "size-3.5 text-slate-400 transition-transform duration-200",
+            open && "rotate-180",
+          )}
+        />
       </button>
 
       {open && (
         <div className="absolute right-0 top-full pt-2 z-50">
-          <div className="w-48 bg-white rounded-xl shadow-xl border border-slate-100 p-1">
+          <div className="w-56 bg-white rounded-xl shadow-lg shadow-slate-900/8 border border-slate-200/90 p-1.5">
+            <div className="px-2.5 py-2 border-b border-slate-100 mb-1">
+              <p className="text-sm font-semibold text-slate-900 truncate">
+                {user.name || "Account"}
+              </p>
+              {user.email && (
+                <p className="text-xs text-slate-500 truncate">{user.email}</p>
+              )}
+            </div>
             <button
               type="button"
               onClick={() => {
                 router.push("/dashboard");
                 setOpen(false);
               }}
-              className="flex items-center gap-2 w-full cursor-pointer p-2.5 text-sm font-semibold text-slate-700 hover:bg-blue-50 rounded-lg transition-colors"
+              className="flex items-center gap-2.5 w-full cursor-pointer px-2.5 py-2 text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100/80 rounded-lg transition-colors"
             >
-              <LayoutDashboard className="size-4 text-blue-500" /> Dashboard
+              <LayoutDashboard className="size-4 text-blue-600" /> Dashboard
             </button>
-            <hr className="my-1 border-slate-100" />
             <button
               type="button"
               onClick={() => {
                 handleLogout();
                 setOpen(false);
               }}
-              className="flex items-center gap-2 w-full cursor-pointer p-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+              className="flex items-center gap-2.5 w-full cursor-pointer px-2.5 py-2 text-sm font-medium text-red-600 hover:bg-red-50 rounded-lg transition-colors"
             >
-              <LogOut className="size-4" /> Logout
+              <LogOut className="size-4" /> Log out
             </button>
           </div>
         </div>

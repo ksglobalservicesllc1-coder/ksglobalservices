@@ -8,7 +8,7 @@ export default function PublicLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-dvh flex flex-col overflow-x-clip">
       <Navbar />
       <main className="flex-1 w-full">{children}</main>
       <Footer />

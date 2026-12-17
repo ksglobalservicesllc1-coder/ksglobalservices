@@ -60,17 +60,17 @@ const services = [
 
 export default function ProfessionalServices() {
   return (
-    <section className="bg-blue-50 px-6 py-20 md:py-32 overflow-hidden">
+    <section className="border-b border-blue-200/70 bg-blue-50 px-4 sm:px-6 py-14 sm:py-20 md:py-32 overflow-hidden">
       <div className="relative mx-auto max-w-7xl">
         {/* Animated Header */}
-        <div className="text-center mb-20 animate-in fade-in slide-in-from-bottom-4 duration-1000 ease-out">
-          <span className="text-blue-600 font-bold uppercase tracking-[0.2em] text-xs mb-4 block">
+        <div className="text-center mb-10 sm:mb-20 animate-in fade-in slide-in-from-bottom-4 duration-1000 ease-out">
+          <span className="text-blue-700 font-bold uppercase tracking-[0.2em] text-xs mb-4 block">
             Expertise You Can Trust
           </span>
-          <h2 className="bg-gradient-to-b from-gray-900 to-gray-600 bg-clip-text font-bold text-transparent text-4xl md:text-6xl tracking-tight leading-tight">
+          <h2 className="bg-gradient-to-b from-slate-900 to-slate-600 bg-clip-text font-bold text-transparent text-3xl sm:text-4xl md:text-6xl tracking-tight leading-tight">
             OUR PROFESSIONAL SERVICES
           </h2>
-          <p className="mt-6 text-gray-500 max-w-2xl mx-auto text-lg font-medium">
+          <p className="mt-6 text-slate-600 max-w-2xl mx-auto text-lg font-medium">
             Tailored solutions designed to navigate your most important legal
             and financial milestones.
           </p>
@@ -84,15 +84,15 @@ export default function ProfessionalServices() {
               href={service.url}
               style={{ animationDelay: `${index * 100}ms` }}
               className={cn(
-                "group relative flex flex-col justify-between p-10 rounded-[2rem] border border-gray-100 bg-white transition-all duration-500 ease-out animate-in fade-in slide-in-from-bottom-8 fill-mode-both cursor-pointer",
-                "hover:bg-white hover:shadow-2xl hover:shadow-blue-500/10 hover:-translate-y-2",
-                "active:scale-[0.97] active:bg-gray-50/50",
-                service.featured ? "md:col-span-1 lg:border-blue-50" : "",
+                "group relative flex flex-col justify-between p-6 sm:p-10 rounded-2xl sm:rounded-[2rem] border border-blue-200/75 bg-white transition-all duration-500 ease-out animate-in fade-in slide-in-from-bottom-8 fill-mode-both cursor-pointer",
+                "hover:bg-white hover:border-blue-300 hover:shadow-2xl hover:shadow-blue-900/10 hover:-translate-y-2",
+                "active:scale-[0.97] active:bg-blue-50/40",
+                service.featured ? "md:col-span-1 lg:border-blue-200/90" : "",
               )}
             >
               <div>
                 <div
-                  className="flex h-14 w-14 items-center justify-center rounded-2xl shadow-blue-200/50 shadow-lg mb-8 transition-all duration-500 group-hover:rotate-[10deg] group-hover:scale-110 group-active:scale-90"
+                  className="flex h-14 w-14 items-center justify-center rounded-2xl shadow-blue-600/20 shadow-lg mb-8 transition-all duration-500 group-hover:rotate-[10deg] group-hover:scale-110 group-active:scale-90"
                   style={{
                     backgroundImage:
                       "linear-gradient(135deg, #2563eb 0%, #1e40af 100%)",
@@ -101,16 +101,16 @@ export default function ProfessionalServices() {
                   {service.icon}
                 </div>
 
-                <h3 className="text-2xl font-bold text-gray-800 group-hover:text-blue-700 transition-colors duration-300">
+                <h3 className="text-xl sm:text-2xl font-bold text-slate-900 group-hover:text-blue-700 transition-colors duration-300">
                   {service.title}
                 </h3>
-                <p className="mt-4 text-gray-600 leading-relaxed text-base font-medium opacity-80 group-hover:opacity-100 transition-opacity">
+                <p className="mt-4 text-slate-600 leading-relaxed text-base font-medium group-hover:text-slate-800 transition-colors">
                   {service.description}
                 </p>
               </div>
 
-              <div className="mt-10 pt-6 border-t border-gray-100/50">
-                <div className="flex items-center gap-3 text-sm font-bold text-blue-600 uppercase tracking-widest transition-all group-hover:gap-5">
+              <div className="mt-6 sm:mt-10 pt-5 sm:pt-6 border-t border-slate-200/75">
+                <div className="flex items-center gap-3 text-sm font-bold text-blue-700 uppercase tracking-widest transition-all group-hover:gap-5">
                   Learn More
                   <ArrowRight className="w-5 h-5 transition-transform" />
                 </div>
@@ -120,8 +120,8 @@ export default function ProfessionalServices() {
         </div>
 
         {/* Background Glow */}
-        <div className="absolute -top-24 -right-24 w-96 h-96 bg-blue-50 rounded-full blur-[120px] -z-10 opacity-50" />
-        <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-gray-100 rounded-full blur-[120px] -z-10 opacity-50" />
+        <div className="absolute -top-24 -right-24 w-96 h-96 bg-blue-200/40 rounded-full blur-[120px] -z-10 opacity-50" />
+        <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-slate-200/50 rounded-full blur-[120px] -z-10 opacity-50" />
       </div>
     </section>
   );

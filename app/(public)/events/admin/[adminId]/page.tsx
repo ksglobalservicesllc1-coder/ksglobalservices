@@ -22,10 +22,10 @@ export default async function AdminDetails({ params }: AdminDetailsProps) {
 
   return (
     <div className="bg-white min-h-screen">
-      <section className="relative block px-6 py-10 md:py-20 md:px-10 border-t border-b border-gray-100 bg-gray-50/50">
+      <section className="relative block px-4 sm:px-6 py-10 md:py-20 md:px-10 border-t border-b border-gray-100 bg-gray-50/50">
         {/* Header Section */}
-        <div className="relative mx-auto max-w-5xl text-center mb-16">
-          <h1 className="block w-full bg-linear-to-b from-gray-900 to-gray-600 bg-clip-text font-bold text-transparent text-3xl sm:text-5xl">
+        <div className="relative mx-auto max-w-5xl text-center mb-12 sm:mb-16">
+          <h1 className="block w-full bg-linear-to-b from-gray-900 to-gray-600 bg-clip-text font-bold text-transparent text-2xl sm:text-5xl">
             PROFESSIONAL{" "}
             <span className="bg-linear-to-b from-blue-900 to-blue-600 bg-clip-text text-transparent">
               CONSULTATIONS
@@ -39,61 +39,63 @@ export default async function AdminDetails({ params }: AdminDetailsProps) {
         </div>
 
         {/* Events Grid */}
-        <div className="relative mx-auto max-w-7xl z-10 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="relative z-10 mx-auto grid max-w-7xl grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {events.length > 0 ? (
-            events.map((event) => (
-              <div
-                key={event._id}
-                className="group flex flex-col justify-between rounded-xl border border-gray-200 bg-white p-8 shadow-sm transition-all duration-500 hover:-translate-y-1 hover:shadow-md hover:border-blue-200/60"
-              >
-                <div>
-                  <div
-                    className="flex h-12 w-12 items-center justify-center rounded-lg shadow-md mb-6 transition-all duration-500 group-hover:scale-102"
-                    style={{
-                      backgroundImage:
-                        "linear-gradient(135deg, #2563eb 0%, #1e40af 100%)",
-                    }}
-                  >
-                    <Briefcase className="w-6 h-6 text-white" />
-                  </div>
-
-                  <h2 className="text-xl font-bold text-gray-800 group-hover:text-blue-700 transition-colors">
-                    {event.name}
-                  </h2>
-
-                  <div className="flex items-center gap-4 mt-3 text-sm font-medium text-gray-500">
-                    <span className="flex items-center gap-1">
-                      <Clock className="w-4 h-4 text-blue-500" />
-                      {event.durationMinutes} mins
-                    </span>
-                    <span className="font-bold text-slate-900">
-                      {event.isFree ?? event.price === 0 ? (
-                        <span className="text-emerald-600">Free</span>
-                      ) : (
-                        `$${event?.price}`
-                      )}
-                    </span>
-                  </div>
-
-                  <p className="my-4 font-normal leading-relaxed text-gray-600 line-clamp-3">
-                    {event.description ||
-                      "Expert professional guidance tailored to your requirements."}
-                  </p>
-                </div>
-
-                <Link
-                  href={`/events/${event._id}`}
-                  className="mt-6 inline-flex items-center justify-center gap-2 w-full py-3 px-4 rounded-lg bg-blue-900 text-white font-bold transition-all duration-300 hover:bg-blue-700 group/btn"
+            events.map((event) => {
+              const isFree = event.isFree ?? event.price === 0;
+              return (
+                <div
+                  key={event._id}
+                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs transition-all duration-200 hover:border-blue-200 hover:shadow-md hover:shadow-slate-900/5 sm:p-8"
                 >
-                  Schedule Consultation
-                  <ArrowRight className="w-4 h-4 transition-transform group-hover/btn:translate-x-1" />
-                </Link>
-              </div>
-            ))
+                  <div>
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-blue-100 bg-blue-50/80 text-blue-700">
+                        <Briefcase className="size-5" />
+                      </div>
+
+                      {isFree ? (
+                        <span className="shrink-0 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                          Free
+                        </span>
+                      ) : (
+                        <span className="shrink-0 text-xl font-semibold tabular-nums text-slate-900">
+                          ${event.price}
+                        </span>
+                      )}
+                    </div>
+
+                    <h2 className="mt-5 text-lg font-semibold leading-snug tracking-tight text-slate-900 sm:text-xl">
+                      {event.name}
+                    </h2>
+
+                    <div className="mt-2.5 flex items-center gap-1.5 text-sm font-medium text-slate-500">
+                      <Clock className="size-4 text-slate-400" />
+                      <span>{event.durationMinutes} minutes</span>
+                    </div>
+
+                    <p className="mt-4 text-[15px] leading-relaxed text-slate-600 line-clamp-4">
+                      {event.description ||
+                        "Expert professional guidance tailored to your requirements."}
+                    </p>
+                  </div>
+
+                  <div className="mt-7 border-t border-slate-100 pt-5">
+                    <Link
+                      href={`/events/${event._id}`}
+                      className="group/btn inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-blue-800"
+                    >
+                      Schedule Consultation
+                      <ArrowRight className="size-4 transition-transform duration-200 group-hover/btn:translate-x-0.5" />
+                    </Link>
+                  </div>
+                </div>
+              );
+            })
           ) : (
-            <div className="col-span-full text-center py-20 bg-white rounded-xl border-2 border-dashed border-gray-200">
-              <Calendar className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-              <p className="text-gray-500 font-medium">
+            <div className="col-span-full text-center px-6 py-14 sm:py-20 bg-white rounded-2xl border-2 border-dashed border-slate-200">
+              <Calendar className="w-12 h-12 text-slate-300 mx-auto mb-4" />
+              <p className="text-slate-500 font-medium">
                 No active consultation dates available at this time for this
                 expert professional.
               </p>

@@ -54,8 +54,8 @@ export function TimeSlotForm({
   };
 
   return (
-    <Card className="border-2">
-      <CardContent className="pt-6">
+    <Card className="border-2 py-4 sm:py-6">
+      <CardContent className="px-4 pt-2 sm:px-6 sm:pt-6">
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(handleSubmit)}

@@ -62,55 +62,61 @@ export default function ForgotPasswordForm() {
   };
 
   return (
-    <Form {...form}>
-      <form
-        onSubmit={form.handleSubmit(onSubmit)}
-        className="max-w-md mx-auto mt-40 space-y-6 p-6 border rounded shadow"
-      >
-        <div className="space-y-2 text-center">
-          <h2 className="text-2xl font-bold">Forgot Password</h2>
-          <p className="text-sm text-muted-foreground">
-            Enter your email to receive a reset link
-          </p>
-        </div>
-
-        <FormField
-          control={form.control}
-          name="email"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Email</FormLabel>
-              <FormControl>
-                <Input type="email" placeholder="name@example.com" {...field} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <Button
-          type="submit"
-          className="w-full cursor-pointer"
-          disabled={loading}
+    <div className="px-4 py-10 md:py-0">
+      <Form {...form}>
+        <form
+          onSubmit={form.handleSubmit(onSubmit)}
+          className="max-w-md mx-auto mt-10 md:mt-40 space-y-6 p-6 border rounded shadow"
         >
-          {loading ? (
-            <span className="flex items-center justify-center gap-2 text-sm">
-              <Loader2 className="animate-spin h-4 w-4" />
-              Sending...
-            </span>
-          ) : (
-            "Send Reset Link"
-          )}
-        </Button>
-        <Button
-          type="button"
-          variant="link"
-          onClick={() => router.push("/auth/sign-in")}
-          className="w-full cursor-pointer"
-        >
-          Back to Sign-in Page
-        </Button>
-      </form>
-    </Form>
+          <div className="space-y-2 text-center">
+            <h2 className="text-2xl font-bold">Forgot Password</h2>
+            <p className="text-sm text-muted-foreground">
+              Enter your email to receive a reset link
+            </p>
+          </div>
+
+          <FormField
+            control={form.control}
+            name="email"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Email</FormLabel>
+                <FormControl>
+                  <Input
+                    type="email"
+                    placeholder="name@example.com"
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <Button
+            type="submit"
+            className="w-full cursor-pointer"
+            disabled={loading}
+          >
+            {loading ? (
+              <span className="flex items-center justify-center gap-2 text-sm">
+                <Loader2 className="animate-spin h-4 w-4" />
+                Sending...
+              </span>
+            ) : (
+              "Send Reset Link"
+            )}
+          </Button>
+          <Button
+            type="button"
+            variant="link"
+            onClick={() => router.push("/auth/sign-in")}
+            className="w-full cursor-pointer"
+          >
+            Back to Sign-in Page
+          </Button>
+        </form>
+      </Form>
+    </div>
   );
 }

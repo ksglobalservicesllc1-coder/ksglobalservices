@@ -28,27 +28,27 @@ export default function Contact() {
 
   return (
     <div className="min-h-screen bg-white">
-      <div className="max-w-7xl mx-auto px-6 py-16 md:py-24">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-start">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-24">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-16 items-start">
           {/* Left Side: Info */}
           <div>
             <span className="text-blue-600 font-bold uppercase tracking-[0.2em] text-sm mb-4 block">
               Get in Touch
             </span>
-            <h1 className="text-5xl md:text-6xl font-bold text-gray-900 tracking-tight mb-6">
+            <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold text-gray-900 tracking-tight mb-6">
               Let&apos;s talk about <br />
               <span className="bg-gradient-to-r from-blue-900 to-blue-600 bg-clip-text text-transparent">
                 your goals.
               </span>
             </h1>
-            <p className="text-lg text-gray-500 font-medium leading-relaxed mb-12 max-w-md">
+            <p className="text-lg text-gray-500 font-medium leading-relaxed mb-2 lg:mb-12 max-w-md">
               Have a question about our global services? Our team is here to
               help.
             </p>
           </div>
 
           {/* Right Side: Contact Form */}
-          <div className="bg-gray-50 rounded-3xl p-8 md:p-10 border border-gray-100 shadow-sm">
+          <div className="bg-gray-50 rounded-3xl p-5 sm:p-8 md:p-10 border border-gray-100 shadow-sm">
             <form
               ref={formRef}
               id="contact-form"

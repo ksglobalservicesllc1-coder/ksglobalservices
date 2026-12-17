@@ -21,38 +21,38 @@ export default async function AllBookingsPage({
     await fetchAllBookingsAdminsAction(params.page, params.limit ?? 10);
 
   return (
-    <div className="min-h-screen bg-slate-50/30 w-full">
-      <div className="p-4 sm:p-6 md:p-10 max-w-7xl mx-auto space-y-6 md:space-y-10">
+    <div className="min-h-screen w-full bg-slate-200/85">
+      <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 md:py-10 lg:px-8">
         {/* Header Section */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-slate-200 pb-8 gap-6">
-          <div className="space-y-1">
-            <h1 className="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">
+        <div className="flex flex-col justify-between gap-4 border-b border-slate-300 pb-6 md:flex-row md:items-end">
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
               Platform Audit
             </h1>
-            <p className="text-slate-500 font-medium text-sm md:text-base">
+            <p className="mt-1.5 text-sm font-medium text-slate-700 sm:text-base">
               Monitoring all transactions and bookings across the ecosystem.
             </p>
           </div>
 
-          <div className="flex items-center self-start md:self-center gap-2 bg-white px-4 py-2 rounded-2xl border border-slate-200 shadow-sm">
-            <span className="h-2 w-2 bg-emerald-500 rounded-full animate-pulse" />
-            <span className="text-sm font-bold text-slate-600 whitespace-nowrap">
+          <div className="flex items-center self-start gap-2 rounded-2xl border border-slate-300 bg-white px-4 py-2 shadow-sm md:self-auto">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="whitespace-nowrap text-sm font-bold text-slate-800">
               {totalItems} Total Records
             </span>
           </div>
         </div>
 
         {items.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-24 border-2 border-dashed border-slate-200 rounded-[2rem] bg-white">
-            <Search className="h-12 w-12 text-slate-300 mb-4" />
-            <p className="text-slate-400 font-bold text-xs uppercase tracking-widest text-center">
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-4 py-20 text-center">
+            <Search className="mb-4 h-10 w-10 text-slate-300" />
+            <p className="text-xs font-bold uppercase tracking-widest text-slate-500">
               No system bookings found
             </p>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {/* Desktop Table Header */}
-            <div className="hidden lg:grid grid-cols-12 px-8 py-4 text-[10px] font-black uppercase text-slate-400 tracking-widest">
+            <div className="hidden grid-cols-12 px-6 py-2 text-xs font-bold uppercase tracking-wider text-slate-700 lg:grid">
               <div className="col-span-3">Service & Details</div>
               <div className="col-span-3">Client (User)</div>
               <div className="col-span-3">Expert (Admin)</div>
@@ -61,78 +61,76 @@ export default async function AllBookingsPage({
             </div>
 
             {/* Booking Rows */}
-            <div className="grid grid-cols-1 gap-4">
+            <div className="grid grid-cols-1 gap-3.5">
               {items.map((booking) => (
                 <div
                   key={booking._id}
-                  className="group relative grid grid-cols-1 lg:grid-cols-12 items-center md:gap-4 bg-white border border-slate-300 hover:border-blue-300 p-5 md:p-6 lg:px-8 lg:py-4 rounded-[1.5rem] md:rounded-[2rem] transition-all duration-300 hover:shadow-md hover:shadow-blue-500/5 lg:hover:-translate-y-0.5"
+                  className="grid grid-cols-1 items-center gap-4 rounded-2xl border border-slate-300 bg-white p-5 shadow-sm transition-all duration-200 hover:border-blue-300 hover:shadow-md hover:shadow-slate-900/5 lg:grid-cols-12 lg:px-6 lg:py-4"
                 >
                   {/* Service Info */}
-                  <div className="lg:col-span-3 flex items-center gap-4 mb-5 lg:mb-0">
-                    <div className="shrink-0 h-12 w-12 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-600 border border-blue-100 shadow-sm">
-                      <Briefcase className="h-6 w-6" />
+                  <div className="flex min-w-0 items-center gap-3.5 lg:col-span-3">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 text-blue-700">
+                      <Briefcase className="h-5 w-5" />
                     </div>
-                    <div className="min-w-0">
-                      <p className="font-bold text-slate-900 text-base lg:text-sm truncate">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-bold text-slate-950">
                         {booking.event?.name || "Standard Session"}
                       </p>
-                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">
+                      <p className="text-[11px] font-bold uppercase tracking-tight text-slate-500">
                         ID: {booking._id.slice(-8)}
                       </p>
                     </div>
                   </div>
 
                   {/* Client Info */}
-                  <div className="lg:col-span-3 flex items-center gap-3 mb-5 lg:mb-0 lg:border-none">
-                    <div className="shrink-0 h-9 w-9 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 border border-slate-200 overflow-hidden">
-                      <User className="h-5 w-5" />
+                  <div className="flex min-w-0 items-center gap-3 lg:col-span-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-slate-100 text-slate-600">
+                      <User className="h-4 w-4" />
                     </div>
-                    <div className="min-w-0">
-                      <p className="lg:hidden text-[9px] font-black uppercase text-blue-500 mb-0.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[10px] font-bold uppercase text-blue-700 lg:hidden">
                         Client
                       </p>
-                      <p className="text-sm font-bold text-slate-800 truncate">
+                      <p className="truncate text-sm font-bold text-slate-900">
                         {booking.user?.name || "Unknown"}
                       </p>
-                      <p className="text-xs text-slate-500 truncate">
+                      <p className="truncate text-xs font-medium text-slate-600">
                         {booking.user?.email}
                       </p>
                     </div>
                   </div>
 
                   {/* Admin Info */}
-                  <div className="lg:col-span-3 flex items-center gap-3 mb-5 lg:mb-0 lg:border-none">
-                    <div className="shrink-0 h-9 w-9 rounded-xl bg-slate-900 flex items-center justify-center text-white shadow-md shadow-slate-200">
-                      <ShieldCheck className="h-5 w-5" />
+                  <div className="flex min-w-0 items-center gap-3 lg:col-span-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
+                      <ShieldCheck className="h-4 w-4" />
                     </div>
-                    <div className="min-w-0">
-                      <p className="lg:hidden text-[9px] font-black uppercase text-slate-500 mb-0.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[10px] font-bold uppercase text-slate-500 lg:hidden">
                         Expert
                       </p>
-                      <p className="text-sm font-bold text-slate-800 truncate">
+                      <p className="truncate text-sm font-bold text-slate-900">
                         {booking.admin?.name || "Staff"}
                       </p>
-                      <p className="text-xs text-blue-600 font-medium truncate">
+                      <p className="truncate text-xs font-medium text-blue-700">
                         {booking.admin?.email}
                       </p>
                     </div>
                   </div>
 
                   {/* Price */}
-                  <div className="lg:col-span-2 flex flex-row lg:flex-col lg:justify-center items-center lg:items-center gap-2 mb-5 lg:mb-0 py-4 lg:py-0 border-y lg:border-none border-slate-100">
-                    <p className="lg:hidden text-[10px] font-black uppercase text-slate-400">
+                  <div className="flex items-center gap-2 border-y border-slate-100 py-3 lg:col-span-2 lg:justify-center lg:border-none lg:py-0">
+                    <p className="text-xs font-bold uppercase text-slate-500 lg:hidden">
                       Fee:
                     </p>
-                    <div className="px-4 py-1.5 bg-emerald-50 text-emerald-700 rounded-xl border border-emerald-100 flex items-center gap-1.5">
+                    <div className="flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-1 text-emerald-700">
                       {booking.paymentStatus === "free" ||
                       (booking.event?.price ?? 0) === 0 ? (
-                        <span className="text-lg lg:text-sm font-black">
-                          Free
-                        </span>
+                        <span className="text-sm font-extrabold">Free</span>
                       ) : (
                         <>
-                          <DollarSign className="h-4 w-4" />
-                          <span className="text-lg lg:text-sm font-black">
+                          <DollarSign className="h-3.5 w-3.5" />
+                          <span className="text-sm font-extrabold tabular-nums">
                             {booking.event?.price || 0}
                           </span>
                         </>
@@ -141,12 +139,12 @@ export default async function AllBookingsPage({
                   </div>
 
                   {/* Date */}
-                  <div className="lg:col-span-1 flex flex-col justify-end items-end">
-                    <p className="lg:hidden text-[10px] font-black uppercase text-slate-400 flex gap-1">
-                      <Calendar className="h-3 w-3" /> Booked On
+                  <div className="flex items-center justify-between lg:col-span-1 lg:flex-col lg:items-end">
+                    <p className="flex items-center gap-1 text-xs font-bold uppercase text-slate-500 lg:hidden">
+                      <Calendar className="h-3.5 w-3.5" /> Booked On
                     </p>
                     <div className="text-right">
-                      <p className="text-sm font-bold text-slate-700">
+                      <p className="text-sm font-bold text-slate-900">
                         {new Date(booking.createdAt).toLocaleDateString(
                           "en-US",
                           {
@@ -156,7 +154,7 @@ export default async function AllBookingsPage({
                           },
                         )}
                       </p>
-                      <p className="text-[10px] font-bold text-slate-400 uppercase">
+                      <p className="text-[11px] font-bold uppercase text-slate-500">
                         {new Date(booking.createdAt).toLocaleDateString(
                           "en-US",
                           {
@@ -171,7 +169,7 @@ export default async function AllBookingsPage({
               ))}
             </div>
 
-            <div className="pt-6">
+            <div className="pt-4">
               <Pagination
                 page={page}
                 totalPages={totalPages}

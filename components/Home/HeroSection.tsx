@@ -6,6 +6,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Marquee } from "@/components/ui/marquee";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getAdmins } from "@/app/actions/public/adminAction";
 import {
   optimizeCloudinaryUrl,
@@ -27,8 +28,8 @@ function SpecialistCard({ admin }: { admin: HeroAdmin }) {
   const imageSrc = hasImgError ? "/logo.png" : primarySrc;
 
   return (
-    <div className="group/card flex w-[252px] shrink-0 flex-col items-center rounded-2xl border border-slate-200/80 bg-white p-6 text-center shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-lg hover:shadow-blue-900/5 sm:w-[272px]">
-      <div className="relative mb-4 h-28 w-28 overflow-hidden rounded-full bg-slate-100 ring-4 ring-slate-50 transition-transform duration-300 group-hover/card:scale-[1.03] sm:h-32 sm:w-32">
+    <div className="group/card flex w-[252px] shrink-0 flex-col items-center rounded-2xl border border-blue-200 bg-blue-100/75 p-6 text-center shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-blue-300 hover:bg-blue-100 hover:shadow-lg hover:shadow-blue-900/5 sm:w-[272px]">
+      <div className="relative mb-4 h-28 w-28 overflow-hidden rounded-full bg-slate-100 ring-4 ring-white transition-transform duration-300 group-hover/card:scale-[1.03] sm:h-32 sm:w-32">
         <Image
           src={imageSrc}
           alt={trimmedName}
@@ -43,7 +44,7 @@ function SpecialistCard({ admin }: { admin: HeroAdmin }) {
       <h3 className="line-clamp-1 w-full text-lg font-semibold tracking-tight text-slate-900 transition-colors group-hover/card:text-blue-700">
         {trimmedName}
       </h3>
-      <p className="mt-1 text-xs font-medium text-slate-500">
+      <p className="mt-1 text-xs font-medium text-slate-600">
         KS Global Specialist
       </p>
 
@@ -62,18 +63,33 @@ function SpecialistCard({ admin }: { admin: HeroAdmin }) {
 
 function HeroMarqueeSkeleton() {
   return (
-    <div className="mx-auto mt-10 flex max-w-7xl justify-center gap-5 overflow-hidden px-4 py-3 md:mt-14">
-      {Array.from({ length: 4 }).map((_, index) => (
-        <div
-          key={index}
-          className="flex w-[252px] shrink-0 animate-pulse flex-col items-center rounded-2xl border border-slate-200/80 bg-white p-6 text-center sm:w-[272px]"
-        >
-          <div className="mb-4 h-28 w-28 rounded-full bg-slate-100 sm:h-32 sm:w-32" />
-          <div className="h-5 w-36 rounded-md bg-slate-100" />
-          <div className="mt-2 h-3.5 w-28 rounded-md bg-slate-100" />
-          <div className="mt-5 h-10 w-full rounded-full bg-slate-100" />
-        </div>
-      ))}
+    <div
+      role="status"
+      aria-busy="true"
+      className="relative mx-auto mt-10 max-w-7xl overflow-hidden md:mt-14 animate-in fade-in duration-300"
+    >
+      <span className="sr-only">Loading specialists...</span>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-white to-transparent sm:w-20"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-white to-transparent sm:w-20"
+      />
+      <div className="flex justify-center gap-5 px-4 py-3">
+        {Array.from({ length: 4 }).map((_, index) => (
+          <div
+            key={index}
+            className="flex w-[252px] shrink-0 flex-col items-center rounded-2xl border border-blue-200 bg-blue-100/75 p-6 text-center sm:w-[272px]"
+          >
+            <Skeleton className="mb-4 h-28 w-28 rounded-full sm:h-32 sm:w-32" />
+            <Skeleton className="h-5 w-36 rounded-md" />
+            <Skeleton className="mt-2 h-3.5 w-28 rounded-md" />
+            <Skeleton className="mt-5 h-10 w-full rounded-full" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -166,7 +182,7 @@ export default function HeroSection({
           </div>
 
           <p className="mt-4 text-center text-xs text-slate-400">
-            Hover to pause · Select a specialist to book online
+            <span className="hidden sm:inline">Hover to pause · </span>Select a specialist to book online
           </p>
         </div>
       ) : null}

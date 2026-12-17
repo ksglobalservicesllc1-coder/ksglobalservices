@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
+import { Briefcase, Plus } from "lucide-react";
 import { EventCard } from "../../components/events/EventCard";
 import { deleteEvent } from "../../../actions/eventAction";
 import { toast } from "sonner";
@@ -30,6 +30,7 @@ export function EventsClient({ initialEvents }: EventsClientProps) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const events = initialEvents.filter((e) => !deletedIds.includes(e._id));
+  const activeCount = events.filter((e) => e.isActive).length;
 
   const handleDelete = async (id: string) => {
     try {
@@ -46,49 +47,67 @@ export function EventsClient({ initialEvents }: EventsClientProps) {
   };
 
   return (
-    <div className="container mx-auto py-10 px-4 sm:px-6 lg:px-8 bg-blue-100">
-      <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
-        <div>
-          <h1 className="text-3xl font-bold">Services</h1>
-          <p className="text-muted-foreground mt-2">
-            Manage your service types
-          </p>
-        </div>
-        <Button
-          className="bg-blue-600 hover:bg-blue-700 cursor-pointer"
-          onClick={() => router.push("/admin/events/new")}
-        >
-          <Plus className="h-4 w-4 mr-1" />
-          New Service
-        </Button>
-      </div>
+    <div className="min-h-screen w-full bg-slate-200/85">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 md:py-10 lg:px-8">
+        <div className="mb-8 flex flex-col justify-between gap-4 border-b border-slate-300 pb-6 sm:flex-row sm:items-end">
+          <div>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                Services
+              </h1>
+              {events.length > 0 && (
+                <span className="inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-medium text-slate-600">
+                  {events.length} total · {activeCount} active
+                </span>
+              )}
+            </div>
+            <p className="mt-1.5 text-sm text-slate-700 sm:text-base">
+              Create and manage the consultation services available for booking.
+            </p>
+          </div>
 
-      {events.length === 0 ? (
-        <div className="text-center py-20 border-2 border-dashed rounded-lg">
-          <h3 className="text-lg font-semibold mb-2">No services yet</h3>
-          <p className="text-muted-foreground mb-6">
-            Create your first service to start accepting bookings
-          </p>
           <Button
-            className="bg-blue-600 hover:bg-blue-700 cursor-pointer"
+            className="h-10 cursor-pointer rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white shadow-2xs hover:bg-blue-800"
             onClick={() => router.push("/admin/events/new")}
           >
-            <Plus className="h-4 w-4 mr-1" />
-            Create Service
+            <Plus className="size-4" />
+            New Service
           </Button>
         </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {events.map((event) => (
-            <EventCard
-              key={event._id}
-              event={event}
-              onDelete={handleDelete}
-              isDeleting={deletingId === event._id}
-            />
-          ))}
-        </div>
-      )}
+
+        {events.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-100">
+              <Briefcase className="size-6" />
+            </div>
+            <h3 className="text-lg font-semibold text-slate-900">
+              No services yet
+            </h3>
+            <p className="mx-auto mt-1.5 max-w-sm text-sm text-slate-500">
+              Create your first consultation service to start accepting client
+              bookings.
+            </p>
+            <Button
+              className="mt-6 h-10 cursor-pointer rounded-xl bg-blue-700 px-5 text-sm font-semibold text-white hover:bg-blue-800"
+              onClick={() => router.push("/admin/events/new")}
+            >
+              <Plus className="size-4" />
+              Create Service
+            </Button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {events.map((event) => (
+              <EventCard
+                key={event._id}
+                event={event}
+                onDelete={handleDelete}
+                isDeleting={deletingId === event._id}
+              />
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
-import { notFound, redirect } from "next/navigation";
-import { auth } from "@/lib/auth/auth";
+import { notFound } from "next/navigation";
 import { FORMS_MAP } from "@/lib/form-category";
+import { JotformEmbed } from "@/components/Forms/JotformEmbed";
 
 interface PageProps {
   params: Promise<{ category: string }>;
@@ -42,18 +41,6 @@ export default async function FormCategoryPage({
     notFound();
   }
 
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-  if (!session?.user) {
-    const formQuery = resolvedSearchParams.form
-      ? `?form=${encodeURIComponent(resolvedSearchParams.form)}`
-      : "";
-    redirect(
-      `/auth/sign-in?callbackUrl=${encodeURIComponent(`/forms/${categorySlug}${formQuery}`)}`,
-    );
-  }
-
   let activeJotformId: string | undefined;
   let activeTitle: string = formData.title;
 
@@ -80,28 +67,19 @@ export default async function FormCategoryPage({
   }
 
   return (
-    <div className="container max-w-5xl mx-auto py-10 px-4">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">{activeTitle}</h1>
+    <div className="container max-w-5xl mx-auto py-6 sm:py-10 px-4">
+      <div className="mb-6 sm:mb-8">
+        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">{activeTitle}</h1>
         <p className="text-muted-foreground">
           Please complete the form below to proceed with your request.
         </p>
       </div>
 
-      <div className="w-full overflow-hidden rounded-xl border shadow-lg bg-white">
-        <iframe
-          id={`jotform-iframe-${activeJotformId}`}
-          title={activeTitle}
-          src={`https://form.jotform.com/${activeJotformId}`}
-          className="w-full"
-          style={{
-            minHeight: "800px",
-            border: "none",
-          }}
-          allow="clipboard-read; clipboard-write"
-          allowFullScreen
-        />
-      </div>
+      <JotformEmbed
+        key={activeJotformId}
+        jotformId={activeJotformId}
+        title={activeTitle}
+      />
     </div>
   );
 }

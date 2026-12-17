@@ -380,7 +380,7 @@ export default function AiAssistant() {
         <Button
           ref={buttonRef}
           onClick={() => setIsOpen(true)}
-          className="fixed right-4 bottom-4 z-50 flex size-12 cursor-pointer items-center justify-center rounded-full border border-blue-800/40 bg-blue-700 p-0 text-white shadow-2xl transition-all duration-200 hover:scale-105 hover:bg-blue-800 active:scale-95 sm:right-6 sm:bottom-6 sm:size-14"
+          className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex size-12 cursor-pointer items-center justify-center rounded-full border border-blue-800/40 bg-blue-700 p-0 text-white shadow-2xl transition-all duration-200 hover:scale-105 hover:bg-blue-800 active:scale-95 sm:right-6 sm:bottom-6 sm:size-14"
           aria-label="Open Virtual Assistant"
           aria-haspopup="dialog"
           aria-expanded={isOpen}
@@ -399,15 +399,15 @@ export default function AiAssistant() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="ai-assistant-heading"
-          className="fixed inset-0 z-50 flex h-dvh flex-col overflow-hidden bg-white transition-all duration-200 sm:inset-auto sm:right-6 sm:bottom-6 sm:h-[620px] sm:max-h-[calc(100dvh-3rem)] sm:w-[420px] sm:rounded-2xl sm:border sm:border-slate-200 sm:shadow-2xl"
+          className="fixed inset-0 z-[60] flex flex-col overflow-hidden bg-white transition-all duration-200 sm:inset-auto sm:right-6 sm:bottom-6 sm:h-[620px] sm:max-h-[calc(100dvh-3rem)] sm:w-[420px] sm:rounded-2xl sm:border sm:border-slate-200 sm:shadow-2xl"
         >
           {/* Header */}
-          <div className="flex select-none items-center justify-between border-b border-blue-800 bg-blue-900 px-4 py-3 text-white">
-            <div className="flex items-center gap-2.5">
-              <div className="flex size-8 items-center justify-center rounded-full border border-blue-700 bg-blue-800 text-blue-100">
+          <div className="flex select-none items-center justify-between border-b border-blue-800 bg-blue-900 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white sm:pt-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-full border border-blue-700 bg-blue-800 text-blue-100">
                 <Sparkles className="size-4" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h2
                   id="ai-assistant-heading"
                   className="text-sm font-semibold leading-none tracking-wide text-white"
@@ -431,7 +431,7 @@ export default function AiAssistant() {
                   onClick={handleResetConversation}
                   title="Clear conversation"
                   aria-label="Start new conversation"
-                  className="text-blue-100 hover:bg-blue-800 hover:text-white"
+                  className="size-10 text-blue-100 hover:bg-blue-800 hover:text-white sm:size-6"
                 >
                   <RefreshCw className="size-3.5" />
                 </Button>
@@ -441,7 +441,7 @@ export default function AiAssistant() {
                 size="icon-xs"
                 onClick={() => setIsOpen(false)}
                 aria-label="Close Virtual Assistant"
-                className="text-blue-100 hover:bg-blue-800 hover:text-white"
+                className="size-10 text-blue-100 hover:bg-blue-800 hover:text-white sm:size-6"
               >
                 <X className="size-4" />
               </Button>
@@ -459,7 +459,7 @@ export default function AiAssistant() {
               <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-700">
                 <Sparkles className="size-3.5" />
               </div>
-              <div className="max-w-[90%] rounded-2xl rounded-tl-xs border border-slate-200 bg-white p-3.5 text-xs text-slate-700 shadow-xs sm:text-sm">
+              <div className="max-w-[90%] min-w-0 break-words rounded-2xl rounded-tl-xs border border-slate-200 bg-white p-3.5 text-xs text-slate-700 shadow-xs sm:text-sm">
                 <p className="mb-1 font-semibold text-slate-900">
                   Welcome to KS Global Services!
                 </p>
@@ -510,7 +510,7 @@ export default function AiAssistant() {
                   )}
 
                   <div
-                    className={`rounded-2xl p-3 text-xs shadow-xs sm:text-sm ${
+                    className={`min-w-0 break-words rounded-2xl p-3 text-xs shadow-xs sm:text-sm ${
                       isUser
                         ? "max-w-[85%] rounded-br-xs bg-blue-700 text-white"
                         : "max-w-[90%] rounded-tl-xs border border-slate-200 bg-white text-slate-700"

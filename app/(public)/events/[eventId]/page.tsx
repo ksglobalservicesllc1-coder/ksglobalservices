@@ -24,6 +24,8 @@ import {
 import Link from "next/link";
 import { createBookingCheckout } from "@/app/actions/checkoutBooking";
 import { authClient } from "@/lib/auth/auth-client";
+import { Skeleton } from "@/components/ui/skeleton";
+import { BookingFlowSkeleton } from "@/components/skeletons/PageSkeletons";
 
 interface EventDetailsData {
   _id: string;
@@ -186,7 +188,8 @@ export default function EventDetails({ params }: Props) {
         startTime: selectedSlot.startTime,
         endTime: selectedSlot.endTime,
         consultationType,
-        phoneNumber: consultationType === "phone" ? phoneNumber.trim() : undefined,
+        phoneNumber:
+          consultationType === "phone" ? phoneNumber.trim() : undefined,
       });
       if (res?.isFree) {
         window.location.href = `${window.location.origin}/booking/success?id=${res.bookingId}`;
@@ -205,11 +208,7 @@ export default function EventDetails({ params }: Props) {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-blue-600" />
-      </div>
-    );
+    return <BookingFlowSkeleton />;
   }
 
   if (!event) {
@@ -233,7 +232,7 @@ export default function EventDetails({ params }: Props) {
 
   return (
     <div className="min-h-screen bg-slate-50/50 pb-20">
-      <nav className="max-w-7xl mx-auto px-6 py-6">
+      <nav className="max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-6">
         <Link
           href={`/events/admin/${event.adminId}`}
           className="inline-flex items-center text-sm font-medium text-slate-500 hover:text-blue-600 transition-all group"
@@ -243,28 +242,28 @@ export default function EventDetails({ params }: Props) {
         </Link>
       </nav>
 
-      <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
         {/* Left Side: Summary Card */}
         <div className="lg:col-span-4 space-y-6">
-          <div className="bg-white rounded-3xl p-8 shadow-sm border border-slate-200">
+          <div className="bg-white rounded-3xl p-5 sm:p-8 shadow-sm border border-slate-200">
             <span className="px-3 py-1 bg-blue-50 text-blue-700 rounded-full text-[10px] font-bold uppercase tracking-widest border border-blue-100">
               Booking Consultation
             </span>
-            <h1 className="text-3xl font-bold text-slate-900 mt-4 mb-6">
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mt-4 mb-6">
               {event.name}
             </h1>
 
             <div className="space-y-3 mb-8">
-              <div className="flex justify-between p-3 rounded-2xl bg-slate-50 border border-slate-100 text-sm">
-                <span className="flex items-center gap-2 text-slate-500">
+              <div className="flex justify-between p-3 rounded-2xl bg-slate-100 border border-slate-200/80 text-sm">
+                <span className="flex items-center gap-2 text-slate-600">
                   <Clock className="w-4 h-4" /> Duration
                 </span>
                 <span className="font-bold text-slate-900">
                   {event.durationMinutes}m
                 </span>
               </div>
-              <div className="flex justify-between p-3 rounded-2xl bg-slate-50 border border-slate-100 text-sm">
-                <span className="flex items-center gap-2 text-slate-500">
+              <div className="flex justify-between p-3 rounded-2xl bg-slate-100 border border-slate-200/80 text-sm">
+                <span className="flex items-center gap-2 text-slate-600">
                   <CreditCard className="w-4 h-4" /> Price
                 </span>
                 <span className="font-bold text-slate-900">
@@ -279,7 +278,7 @@ export default function EventDetails({ params }: Props) {
 
             <div className="pt-6 border-t border-slate-100">
               <div className="flex gap-3">
-                <div className="p-2 bg-green-50 rounded-lg">
+                <div className="p-2 bg-green-50 rounded-lg shrink-0 self-start">
                   <ShieldCheck className="w-4 h-4 text-green-600" />
                 </div>
                 <p className="text-xs text-slate-500 leading-relaxed">
@@ -293,11 +292,11 @@ export default function EventDetails({ params }: Props) {
 
         {/* Right Side: Multi-Step Flow */}
         <div className="lg:col-span-8">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm min-h-[600px] flex flex-col">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm md:min-h-[600px] flex flex-col">
             {/* Step Header */}
-            <div className="p-8 border-b border-slate-100 flex justify-between items-center">
-              <h2 className="text-xl font-bold text-slate-900 flex items-center gap-3">
-                <div className="p-2 bg-blue-600 rounded-xl text-white">
+            <div className="p-5 sm:p-8 border-b border-slate-100 flex justify-between items-center gap-3">
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <div className="p-2 bg-blue-600 rounded-xl text-white shrink-0">
                   {step === 1 ? (
                     <CalendarIcon className="w-5 h-5" />
                   ) : (
@@ -306,7 +305,7 @@ export default function EventDetails({ params }: Props) {
                 </div>
                 {step === 1 ? "Select Date & Time" : "Consultation Details"}
               </h2>
-              <div className="flex gap-1">
+              <div className="flex gap-1 shrink-0">
                 <div
                   className={`h-1.5 w-8 rounded-full ${step >= 1 ? "bg-blue-600" : "bg-slate-200"}`}
                 />
@@ -316,10 +315,10 @@ export default function EventDetails({ params }: Props) {
               </div>
             </div>
 
-            <div className="p-8 flex-1">
+            <div className="p-4 sm:p-8 flex-1">
               {step === 1 ? (
-                <div className="flex flex-col md:flex-row gap-10 animate-in fade-in duration-500">
-                  <div className="flex-1">
+                <div className="flex flex-col md:flex-row gap-6 md:gap-10 animate-in fade-in duration-500">
+                  <div className="flex-1 flex justify-center md:block">
                     <Calendar
                       mode="single"
                       selected={selectedDate}
@@ -329,7 +328,7 @@ export default function EventDetails({ params }: Props) {
                           (d) => d.toDateString() === date.toDateString(),
                         ) || date < new Date(new Date().setHours(0, 0, 0, 0))
                       }
-                      className="rounded-2xl border border-slate-100 p-4 bg-slate-50/50"
+                      className="rounded-2xl border border-slate-100 p-3 sm:p-4 bg-slate-50/50 max-w-full"
                     />
                   </div>
 
@@ -341,12 +340,9 @@ export default function EventDetails({ params }: Props) {
                           Available Slots
                         </h3>
                         {slotsLoading ? (
-                          <div className="grid grid-cols-2 gap-3 animate-pulse">
+                          <div className="grid grid-cols-2 gap-3">
                             {Array.from({ length: 6 }).map((_, i) => (
-                              <div
-                                key={i}
-                                className="h-12 bg-slate-100 rounded-xl"
-                              />
+                              <Skeleton key={i} className="h-12 rounded-xl" />
                             ))}
                           </div>
                         ) : availableSlots.length === 0 ? (
@@ -365,10 +361,10 @@ export default function EventDetails({ params }: Props) {
                                   aria-pressed={isSelected}
                                   key={i}
                                   onClick={() => setSelectedSlot(slot)}
-                                  className={`p-3 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                                  className={`p-3 min-h-[44px] rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
                                     isSelected
                                       ? "bg-blue-600 border-blue-600 text-white shadow-md scale-105"
-                                      : "bg-white border-slate-200 text-slate-600 hover:bg-blue-50 hover:border-blue-200"
+                                      : "bg-slate-100 border-slate-200/80 text-slate-700 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700"
                                   }`}
                                 >
                                   {slot.startTime.toLocaleTimeString([], {
@@ -391,9 +387,9 @@ export default function EventDetails({ params }: Props) {
                         )}
                       </>
                     ) : (
-                      <div className="h-full flex flex-col items-center justify-center text-center p-8 bg-slate-50 rounded-3xl border border-dashed border-slate-200">
-                        <CalendarIcon className="w-8 h-8 text-slate-300 mb-2" />
-                        <p className="text-sm text-slate-400">
+                      <div className="h-full flex flex-col items-center justify-center text-center p-8 bg-slate-100 rounded-3xl border border-dashed border-slate-300">
+                        <CalendarIcon className="w-8 h-8 text-slate-400 mb-2" />
+                        <p className="text-sm text-slate-600">
                           Please pick a date to see available time slots.
                         </p>
                       </div>
@@ -429,7 +425,7 @@ export default function EventDetails({ params }: Props) {
                           setConsultationType("video");
                           setError(null);
                         }}
-                        className={`p-6 rounded-3xl border-2 text-left transition-all cursor-pointer ${
+                        className={`p-4 sm:p-6 rounded-3xl border-2 text-left transition-all cursor-pointer ${
                           consultationType === "video"
                             ? "border-blue-600 bg-blue-50/50"
                             : "border-slate-100 hover:border-blue-200"
@@ -502,7 +498,7 @@ export default function EventDetails({ params }: Props) {
                     type="button"
                     onClick={handleFinalBooking}
                     disabled={bookingLoading}
-                    className="w-full py-5 bg-blue-700 text-white rounded-2xl font-bold md:text-lg text-md flex items-center justify-center gap-3 hover:bg-blue-800 transition-all shadow-xl shadow-blue-100 disabled:opacity-50 cursor-pointer"
+                    className="w-full px-4 py-4 sm:py-5 bg-blue-700 text-white rounded-2xl font-bold text-base md:text-lg flex items-center justify-center gap-3 hover:bg-blue-800 transition-all shadow-xl shadow-blue-100 disabled:opacity-50 cursor-pointer"
                   >
                     {bookingLoading
                       ? "Processing..."

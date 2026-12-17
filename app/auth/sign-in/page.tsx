@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 
 import { Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
+import { AuthCardSkeleton } from "@/components/skeletons/PageSkeletons";
 
 function SignInForm() {
   const [loading, setLoading] = useState(false);
@@ -98,15 +99,16 @@ function SignInForm() {
   }
 
   return (
-    <div className="flex justify-center flex-col gap-4 items-center min-h-screen bg-gray-50 px-2">
-      <Button
-        className="mr-65 cursor-pointer"
-        variant="link"
-        onClick={() => router.push("/")}
-      >
-        Back to Home
-      </Button>
-      <Card className="w-full max-w-sm shadow">
+    <div className="flex justify-center flex-col items-center min-h-dvh bg-gray-50 px-4 py-6">
+      <div className="w-full max-w-sm flex flex-col gap-4">
+        <Button
+          className="self-start px-0 cursor-pointer"
+          variant="link"
+          onClick={() => router.push("/")}
+        >
+          Back to Home
+        </Button>
+        <Card className="w-full shadow">
         <CardHeader className="text-center my-[-10px]">
           <CardTitle className="text-xl font-bold">
             Connect To Your Account
@@ -154,7 +156,7 @@ function SignInForm() {
                       </FormLabel>
                       <span
                         onClick={handleForgetPassword}
-                        className="text-xs text-gray-500 hover:text-gray-700 mb-[-3px] underline cursor-pointer"
+                        className="text-xs text-gray-500 hover:text-gray-700 py-1 underline cursor-pointer"
                       >
                         Forget password?
                       </span>
@@ -164,10 +166,11 @@ function SignInForm() {
                         <Input
                           type={showPassword ? "text" : "password"}
                           placeholder="********"
+                          className="pr-10"
                           {...field}
                         />
                         <span
-                          className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer text-gray-500 hover:text-gray-700"
+                          className="absolute right-1 p-2 top-1/2 -translate-y-1/2 cursor-pointer text-gray-500 hover:text-gray-700"
                           onClick={() => setShowPassword(!showPassword)}
                         >
                           {showPassword ? (
@@ -256,13 +259,14 @@ function SignInForm() {
           </Form>
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }
 
 export default function SignInPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<AuthCardSkeleton />}>
       <SignInForm />
     </Suspense>
   );

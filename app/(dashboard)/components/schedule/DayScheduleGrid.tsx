@@ -97,62 +97,73 @@ export function DayScheduleGrid({
   };
 
   return (
-    <Card className="h-full">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-        <CardTitle className="text-xl font-bold">{dayOfWeek}</CardTitle>
+    <Card className="h-full rounded-2xl border border-slate-300 bg-white shadow-sm">
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 border-b border-slate-200 pb-4">
+        <CardTitle className="text-lg font-bold text-slate-950">
+          {dayOfWeek}
+        </CardTitle>
         <Button
           size="sm"
           onClick={() => setShowAddForm(true)}
           disabled={isLoading}
           variant="outline"
+          className="cursor-pointer rounded-xl border-slate-300 bg-white font-semibold text-slate-900 hover:bg-slate-100"
         >
-          <Plus className="h-4 w-4 mr-1" />
+          <Plus className="mr-1 h-4 w-4" />
           Add Slot
         </Button>
       </CardHeader>
-      <CardContent className="flex flex-1 flex-col">
+      <CardContent className="flex flex-1 flex-col pt-4">
         {timeSlots.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center text-center text-muted-foreground">
-            <Clock className="h-12 w-12 mb-2 opacity-50" />
-            <p className="text-sm">No time slots added</p>
-            <p className="text-xs">
+          <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 py-6 text-center text-slate-500">
+            <Clock className="mb-2 h-8 w-8 text-slate-400" />
+            <p className="text-sm font-semibold text-slate-700">
+              No time slots added
+            </p>
+            <p className="mt-0.5 text-xs text-slate-500">
               Click &quot;Add Slot&quot; to set your availability
             </p>
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             {timeSlots.map((slot, index) => {
               const targetKey = slot._id ?? index;
               return (
                 <div
                   key={targetKey}
-                  className={`flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg border ${
-                    !slot.isEnabled ? "bg-muted/50" : ""
+                  className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-300/70 bg-slate-100 p-3 ${
+                    !slot.isEnabled ? "opacity-70" : ""
                   }`}
                 >
-                  <div className="flex-1 min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
-                        className={`font-medium ${!slot.isEnabled ? "line-through text-muted-foreground" : ""}`}
+                        className={`text-sm font-bold text-slate-950 ${!slot.isEnabled ? "line-through text-slate-500" : ""}`}
                       >
                         {formatTimeRange(slot.startTime, slot.endTime)}
                       </span>
                       {slot.isEnabled ? (
-                        <Badge variant="default" className="bg-green-500">
+                        <Badge className="border-0 bg-emerald-50 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200/80">
                           Active
                         </Badge>
                       ) : (
-                        <Badge variant="secondary">Disabled</Badge>
+                        <Badge
+                          variant="secondary"
+                          className="bg-slate-200/80 text-[11px] font-semibold text-slate-700"
+                        >
+                          Disabled
+                        </Badge>
                       )}
                     </div>
                   </div>
-                  <div className="flex shrink-0 space-x-1">
+                  <div className="flex shrink-0 space-x-0.5">
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => onToggleSlot(targetKey, !slot.isEnabled)}
                       disabled={isLoading}
                       title={slot.isEnabled ? "Disable" : "Enable"}
+                      className="cursor-pointer text-slate-600 hover:bg-white hover:text-slate-950"
                     >
                       {slot.isEnabled ? (
                         <PowerOff className="h-4 w-4" />
@@ -166,6 +177,7 @@ export function DayScheduleGrid({
                       onClick={() => setEditingSlot({ targetKey, slot })}
                       disabled={isLoading}
                       title="Edit"
+                      className="cursor-pointer text-slate-600 hover:bg-white hover:text-blue-700"
                     >
                       <Edit2 className="h-4 w-4" />
                     </Button>
@@ -175,7 +187,7 @@ export function DayScheduleGrid({
                       onClick={() => setDeleteTarget(targetKey)}
                       disabled={isLoading}
                       title="Remove"
-                      className="text-red-500 hover:text-red-600"
+                      className="cursor-pointer text-red-600 hover:bg-red-50 hover:text-red-700"
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -191,9 +203,9 @@ export function DayScheduleGrid({
       {showAddForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto">
           <div className="w-full max-w-md max-h-[90vh] overflow-y-auto">
-            <div className="bg-background rounded-lg shadow-lg">
-              <div className="flex justify-between items-center p-4 border-b">
-                <h3 className="text-lg font-semibold">
+            <div className="rounded-2xl border border-slate-300 bg-white shadow-xl">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-200 p-4">
+                <h3 className="min-w-0 truncate text-base font-bold text-slate-950 sm:text-lg">
                   Add Time Slot - {dayOfWeek}
                 </h3>
                 <Button
@@ -201,11 +213,12 @@ export function DayScheduleGrid({
                   size="sm"
                   onClick={() => setShowAddForm(false)}
                   disabled={isLoading}
+                  className="shrink-0 cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </Button>
               </div>
-              <div className="p-4">
+              <div className="p-3 sm:p-4">
                 <TimeSlotForm
                   onSubmit={handleAddSlot}
                   onCancel={() => setShowAddForm(false)}
@@ -221,9 +234,9 @@ export function DayScheduleGrid({
       {editingSlot && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto">
           <div className="w-full max-w-md max-h-[90vh] overflow-y-auto">
-            <div className="bg-background rounded-lg shadow-lg">
-              <div className="flex justify-between items-center p-4 border-b">
-                <h3 className="text-lg font-semibold">
+            <div className="rounded-2xl border border-slate-300 bg-white shadow-xl">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-200 p-4">
+                <h3 className="min-w-0 truncate text-base font-bold text-slate-950 sm:text-lg">
                   Edit Time Slot - {dayOfWeek}
                 </h3>
                 <Button
@@ -231,11 +244,12 @@ export function DayScheduleGrid({
                   size="sm"
                   onClick={() => setEditingSlot(null)}
                   disabled={isLoading}
+                  className="shrink-0 cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </Button>
               </div>
-              <div className="p-4">
+              <div className="p-3 sm:p-4">
                 <TimeSlotForm
                   initialData={editingSlot.slot}
                   onSubmit={handleUpdateSlot}
@@ -253,7 +267,7 @@ export function DayScheduleGrid({
         open={deleteTarget !== null}
         onOpenChange={() => setDeleteTarget(null)}
       >
-        <AlertDialogContent>
+        <AlertDialogContent className="rounded-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle>Remove Time Slot</AlertDialogTitle>
             <AlertDialogDescription>
@@ -262,8 +276,13 @@ export function DayScheduleGrid({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-red-500">
+            <AlertDialogCancel className="cursor-pointer rounded-xl">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              className="cursor-pointer rounded-xl bg-red-600 hover:bg-red-700"
+            >
               Remove
             </AlertDialogAction>
           </AlertDialogFooter>

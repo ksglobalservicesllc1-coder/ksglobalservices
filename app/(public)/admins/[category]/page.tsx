@@ -33,7 +33,7 @@ export default async function AdminListPage({ params }: PageProps) {
 
   if (!decodedCategory) {
     return (
-      <div className="text-center py-20 font-medium text-gray-500">
+      <div className="px-4 text-center py-20 font-medium text-gray-500">
         Invalid category
       </div>
     );

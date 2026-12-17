@@ -1,23 +1,9 @@
 "use client";
 
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import {
-  Calendar,
-  Clock,
-  Edit,
-  Trash2,
-  AlertCircle,
-  DollarSign,
-} from "lucide-react";
+import { Calendar, Clock, Edit, Trash2, AlertCircle } from "lucide-react";
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -46,110 +32,151 @@ interface EventCardProps {
   isDeleting: boolean;
 }
 
+function formatPrice(price: number) {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: Number.isInteger(price) ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(price);
+}
+
 export function EventCard({ event, onDelete, isDeleting }: EventCardProps) {
   const handleDelete = async () => {
     await onDelete(event._id);
   };
 
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-    }).format(price);
-  };
+  const isFree = event.isFree ?? event.price === 0;
 
   return (
-    <Card
-      className={`${event.isActive ? "hover:shadow-md transition-shadow" : "opacity-60"}`}
+    <div
+      className={cn(
+        "flex h-full flex-col justify-between rounded-2xl border border-slate-300 bg-white p-6 shadow-sm transition-all duration-200 hover:border-blue-300 hover:shadow-md hover:shadow-slate-900/5",
+        !event.isActive && "bg-slate-50/90 opacity-85"
+      )}
     >
-      <CardHeader className="pb-3">
-        <div className="flex justify-between items-start gap-3">
-          <div className="space-y-1 min-w-0">
-            <CardTitle className="text-xl break-words">{event.name}</CardTitle>
-            {event.description && (
-              <p className="text-sm text-muted-foreground line-clamp-2">
-                {event.description}
-              </p>
-            )}
-          </div>
-          <Badge
-            className={`shrink-0 ${event.isActive ? "bg-green-600/70" : "bg-gray-600/70"}`}
-          >
-            {event.isActive ? "Active" : "Inactive"}
-          </Badge>
+      <div>
+        {/* Top Status & Price Row */}
+        <div className="flex items-center justify-between gap-3">
+          {event.isActive ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200/80">
+              <span className="size-1.5 rounded-full bg-emerald-500" />
+              Active
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-200">
+              <span className="size-1.5 rounded-full bg-slate-400" />
+              Inactive
+            </span>
+          )}
+
+          {isFree ? (
+            <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+              Free
+            </span>
+          ) : (
+            <span className="text-xl font-semibold tabular-nums text-slate-900">
+              {formatPrice(event.price)}
+            </span>
+          )}
         </div>
-      </CardHeader>
-      <CardContent className="pb-3">
-        <div className="space-y-2 text-sm">
-          <div className="flex items-center gap-2">
-            <DollarSign className="h-4 w-4 text-muted-foreground" />
-            <span className="font-semibold">
-              {event.isFree ? (
-                <Badge className="bg-emerald-600/70 text-white">Free</Badge>
-              ) : (
-                formatPrice(event.price)
-              )}
+
+        {/* Title & Description */}
+        <h3 className="mt-4 break-words text-lg font-semibold leading-snug tracking-tight text-slate-900">
+          {event.name}
+        </h3>
+        {event.description && (
+          <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-slate-700">
+            {event.description}
+          </p>
+        )}
+
+        {/* Metadata Box */}
+        <div className="mt-5 space-y-2 rounded-xl border border-slate-300/70 bg-slate-100 p-3.5 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-2 text-slate-700">
+              <Clock className="size-4 text-slate-600" />
+              Duration
+            </span>
+            <span className="font-semibold text-slate-900">
+              {event.durationMinutes} min
             </span>
           </div>
-          <div className="flex items-center gap-2">
-            <Clock className="h-4 w-4 text-muted-foreground" />
-            <span className="font-semibold">
-              Duration: {event.durationMinutes} minutes
-            </span>
-          </div>
+
           {event.bufferMinutes ? (
-            <div className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-muted-foreground" />
-              <span className="font-semibold">
-                Buffer: {event.bufferMinutes} minutes
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 text-slate-700">
+                <Calendar className="size-4 text-slate-600" />
+                Buffer
+              </span>
+              <span className="font-semibold text-slate-900">
+                {event.bufferMinutes} min
               </span>
             </div>
           ) : null}
+
           {event.minimumNoticeMinutes ? (
-            <div className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 text-muted-foreground" />
-              <span className="font-semibold">
-                Notice: {event.minimumNoticeMinutes} minutes
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 text-slate-700">
+                <AlertCircle className="size-4 text-slate-600" />
+                Min notice
+              </span>
+              <span className="font-semibold text-slate-900">
+                {event.minimumNoticeMinutes} min
               </span>
             </div>
           ) : null}
         </div>
-      </CardContent>
-      <CardFooter className="flex gap-2 pt-3 border-t">
-        <Link href={`/admin/events/${event._id}/edit`} className="flex-1">
-          <Button variant="outline" className="w-full">
-            <Edit className="h-4 w-4 mr-2" />
+      </div>
+
+      {/* Footer Actions */}
+      <div className="mt-6 flex items-center gap-2.5 border-t border-slate-200/80 pt-4">
+        <Button
+          asChild
+          variant="outline"
+          className="flex-1 cursor-pointer rounded-xl border-slate-300 bg-white text-sm font-medium text-slate-900 hover:border-blue-300 hover:bg-blue-50/70 hover:text-blue-700"
+        >
+          <Link href={`/admin/events/${event._id}/edit`}>
+            <Edit className="size-4" />
             Edit
-          </Button>
-        </Link>
+          </Link>
+        </Button>
+
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button
-              variant="destructive"
-              className="flex-1"
+              type="button"
+              variant="outline"
+              size="icon"
               disabled={isDeleting}
+              aria-label={`Delete ${event.name}`}
+              className="h-9 w-9 shrink-0 cursor-pointer rounded-xl border-slate-300 text-slate-600 hover:border-red-300 hover:bg-red-50 hover:text-red-600"
             >
-              <Trash2 className="h-4 w-4 mr-2" />
-              Delete
+              <Trash2 className="size-4" />
             </Button>
           </AlertDialogTrigger>
-          <AlertDialogContent>
+          <AlertDialogContent className="rounded-2xl">
             <AlertDialogHeader>
-              <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+              <AlertDialogTitle>Delete service?</AlertDialogTitle>
               <AlertDialogDescription>
                 This action cannot be undone. This will permanently delete the
                 service &quot;{event.name}&quot;.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction className="bg-red-600" onClick={handleDelete}>
+              <AlertDialogCancel className="cursor-pointer rounded-xl">
+                Cancel
+              </AlertDialogCancel>
+              <AlertDialogAction
+                className="cursor-pointer rounded-xl bg-red-600 hover:bg-red-700"
+                onClick={handleDelete}
+              >
                 {isDeleting ? "Deleting..." : "Delete"}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      </CardFooter>
-    </Card>
+      </div>
+    </div>
   );
 }

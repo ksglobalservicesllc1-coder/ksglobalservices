@@ -58,7 +58,7 @@ const SpecialistCard = ({
       <Button
         type="button"
         onClick={() => onSchedule(id)}
-        className="w-full max-w-[260px] bg-blue-700 hover:bg-blue-800 cursor-pointer text-white uppercase text-[10px] md:text-xs rounded-full py-6 md:py-7 font-semibold transition-all hover:shadow-md active:scale-95 flex items-center justify-center gap-3"
+        className="w-full max-w-[260px] bg-blue-700 hover:bg-blue-800 cursor-pointer text-white uppercase text-xs rounded-full py-6 md:py-7 font-semibold transition-all hover:shadow-md active:scale-95 flex items-center justify-center gap-3"
       >
         <CalendarDays className="h-4 w-4 md:h-5 md:w-5" />
         Schedule Consultation
@@ -81,14 +81,14 @@ export default function AdminListClient({
   };
 
   return (
-    <div className="relative min-h-screen w-full py-16 md:py-24 lg:py-32 px-6 bg-gray-100">
+    <div className="relative min-h-screen w-full py-12 sm:py-16 md:py-24 lg:py-32 px-4 sm:px-6 bg-gray-100">
       <div className="mx-auto max-w-7xl">
         {/* Header Section matching Hero Style */}
         <header className="mb-16 md:mb-24 text-center space-y-4 md:space-y-6">
           <span className="text-blue-600 font-semibold tracking-widest uppercase text-sm">
             Our Professionals
           </span>
-          <h1 className="text-4xl md:text-6xl lg:text-7xl font-extrabold tracking-tight">
+          <h1 className="text-3xl sm:text-4xl md:text-6xl lg:text-7xl font-extrabold tracking-tight">
             <span className="text-blue-700">Meet</span>{" "}
             <span className="text-gray-500">the specialists.</span>
           </h1>
@@ -111,7 +111,7 @@ export default function AdminListClient({
             ))}
           </div>
         ) : (
-          <div className="max-w-md mx-auto p-12 border-2 border-dashed border-gray-300 rounded-3xl text-center text-gray-400">
+          <div className="max-w-md mx-auto p-6 sm:p-12 border-2 border-dashed border-gray-300 rounded-3xl text-center text-gray-400">
             <p className="text-lg italic">
               No specialists found for this service category.
             </p>

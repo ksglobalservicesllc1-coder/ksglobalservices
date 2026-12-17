@@ -13,12 +13,12 @@ export default function ThankYouPage() {
       {/* Subtle Top Decorative Bar */}
       <div className="h-1.5 w-full" />
 
-      <div className="flex-1 flex flex-col items-center justify-center px-6 py-12 max-w-4xl w-full text-center">
+      <div className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 py-12 max-w-4xl w-full text-center">
         {/* Hero Text */}
         <span className="text-blue-600 font-bold uppercase tracking-[0.2em] text-sm mb-4">
           Request Received
         </span>
-        <h1 className="text-4xl md:text-6xl font-bold text-gray-900 tracking-tight mb-6">
+        <h1 className="text-3xl sm:text-4xl md:text-6xl font-bold text-gray-900 tracking-tight mb-6">
           Thank You for Choosing <br />
           <span className="bg-gradient-to-b from-blue-900 to-blue-600 bg-clip-text text-transparent">
             KS Global Services

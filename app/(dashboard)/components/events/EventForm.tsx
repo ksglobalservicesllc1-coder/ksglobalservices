@@ -62,14 +62,14 @@ export function EventForm({
         onSubmit={form.handleSubmit(onSubmit)}
         className="max-w-3xl mx-auto space-y-4"
       >
-        <Card className="overflow-hidden border-muted-foreground/20">
-          <CardHeader className="bg-muted/30 pb-4">
-            <div className="flex items-center justify-between">
-              <div className="space-y-1">
-                <CardTitle className="text-lg font-semibold">
+        <Card className="gap-0 overflow-hidden rounded-2xl border border-slate-300 bg-white py-0 shadow-sm">
+          <CardHeader className="border-b border-slate-300/80 bg-slate-200/55 px-4 py-5 sm:px-6">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0 space-y-1">
+                <CardTitle className="text-lg font-bold text-slate-950">
                   Service Details
                 </CardTitle>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs font-medium text-slate-700">
                   Configure your meeting availability and pricing.
                 </p>
               </div>
@@ -78,7 +78,7 @@ export function EventForm({
                 control={form.control}
                 name="isActive"
                 render={({ field }) => (
-                  <FormItem className="flex items-center space-y-0 bg-background px-2 py-1.5 rounded-full border shadow-sm">
+                  <FormItem className="flex shrink-0 items-center space-y-0 bg-background px-2 py-1.5 rounded-full border shadow-sm">
                     <FormLabel className="text-[10px] uppercase tracking-wider font-bold">
                       Active
                     </FormLabel>
@@ -95,7 +95,7 @@ export function EventForm({
             </div>
           </CardHeader>
 
-          <CardContent className="grid gap-4 pt-6">
+          <CardContent className="grid gap-4 px-4 py-6 sm:px-6">
             <FormField
               control={form.control}
               name="name"
@@ -146,8 +146,8 @@ export function EventForm({
               control={form.control}
               name="isFree"
               render={({ field }) => (
-                <FormItem className="flex items-center justify-between p-3 rounded-lg bg-muted/20 border border-dashed">
-                  <div className="space-y-0.5">
+                <FormItem className="flex items-center justify-between gap-3 p-3 rounded-lg bg-muted/20 border border-dashed">
+                  <div className="min-w-0 space-y-0.5">
                     <FormLabel className="text-sm font-medium">
                       Free Consultation
                     </FormLabel>

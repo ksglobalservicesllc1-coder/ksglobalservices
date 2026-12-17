@@ -7,6 +7,7 @@ import React, { useEffect } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { authClient } from "@/lib/auth/auth-client";
 import { useRouter } from "next/navigation";
+import { DashboardShellSkeleton } from "@/components/skeletons/PageSkeletons";
 
 export default function DashboardLayout({
   children,
@@ -23,11 +24,7 @@ export default function DashboardLayout({
   }, [session, isPending, router]);
 
   if (isPending || !session) {
-    return (
-      <div className="flex h-screen items-center justify-center">
-        Loading...
-      </div>
-    );
+    return <DashboardShellSkeleton />;
   }
 
   return (
@@ -40,9 +37,11 @@ export default function DashboardLayout({
       }
     >
       <AppSidebar variant="inset" />
-      <SidebarInset className="min-w-0 overflow-x-hidden">
+      <SidebarInset className="min-w-0 overflow-x-clip">
         <AppHeader />
-        <main className="flex flex-1 flex-col w-full min-w-0">{children}</main>
+        <main className="flex flex-1 flex-col w-full min-w-0 bg-slate-200/85">
+          {children}
+        </main>
       </SidebarInset>
       <Toaster position="top-right" richColors />
     </SidebarProvider>

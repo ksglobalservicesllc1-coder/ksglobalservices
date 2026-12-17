@@ -35,7 +35,7 @@ export default async function RootLayout({
     <html lang="en" dir="ltr">
       <body
         suppressHydrationWarning
-        className={`${outfit.variable} ${geistMono.variable} antialiased`}
+        className={`${outfit.variable} ${geistMono.variable} antialiased overflow-x-clip`}
       >
         {/* Toast Notifications */}
         <ToastContainer position="top-right" autoClose={3000} />

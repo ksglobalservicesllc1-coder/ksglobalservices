@@ -18,6 +18,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Loader2, Eye, EyeOff } from "lucide-react";
+import { AuthCardSkeleton } from "@/components/skeletons/PageSkeletons";
 
 const resetPasswordSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters"),
@@ -78,7 +79,7 @@ function ResetPasswordForm() {
 
   if (!token) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[50vh] space-y-4">
+      <div className="flex flex-col items-center justify-center min-h-[50vh] px-4 text-center space-y-4">
         <p className="text-destructive font-medium">
           Invalid or missing token.
         </p>
@@ -93,11 +94,12 @@ function ResetPasswordForm() {
   }
 
   return (
-    <Form {...form}>
-      <form
-        onSubmit={form.handleSubmit(onSubmit)}
-        className="max-w-md mx-auto mt-40 space-y-6 p-6 border rounded shadow bg-card text-card-foreground"
-      >
+    <div className="px-4 py-10 md:py-0">
+      <Form {...form}>
+        <form
+          onSubmit={form.handleSubmit(onSubmit)}
+          className="max-w-md mx-auto mt-10 md:mt-40 space-y-6 p-6 border rounded shadow bg-card text-card-foreground"
+        >
         <div className="space-y-2 text-center">
           <h2 className="text-2xl font-bold">Reset Password</h2>
           <p className="text-sm text-muted-foreground">
@@ -123,7 +125,7 @@ function ResetPasswordForm() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute cursor-pointer right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    className="absolute cursor-pointer right-1 p-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" />
@@ -154,19 +156,14 @@ function ResetPasswordForm() {
         </Button>
       </form>
     </Form>
+    </div>
   );
 }
 
 // 2. Wrap the component in Suspense for the main page export
 export default function ResetPasswordPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex items-center justify-center min-h-screen">
-          <Loader2 className="animate-spin h-8 w-8 text-primary" />
-        </div>
-      }
-    >
+    <Suspense fallback={<AuthCardSkeleton />}>
       <ResetPasswordForm />
     </Suspense>
   );

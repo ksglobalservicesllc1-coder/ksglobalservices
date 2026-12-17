@@ -15,6 +15,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Loader2, Trash2, Users } from "lucide-react";
+import { AdminTableSkeleton } from "@/components/skeletons/PageSkeletons";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -77,81 +78,76 @@ export default function DisplayAdmin() {
   };
 
   if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center py-24 space-y-4">
-        <Loader2 className="h-10 w-10 animate-spin text-primary/40" />
-        <p className="text-slate-400 font-medium animate-pulse">
-          Synchronizing database...
-        </p>
-      </div>
-    );
+    return <AdminTableSkeleton />;
   }
 
   return (
     <div className="w-full">
-      <div className="px-6 py-4 border-b flex justify-between items-center bg-slate-50/50">
-        <h3 className="font-bold text-slate-700">Team</h3>
-        <span className="text-xs font-bold text-primary bg-primary/10 px-2.5 py-1 rounded-full border border-primary/20">
+      <div className="flex items-center justify-between border-b border-slate-300/80 bg-slate-200/55 px-4 py-4 sm:px-6">
+        <h3 className="font-bold text-slate-950">Team</h3>
+        <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">
           {admins.length} ACTIVE
         </span>
       </div>
 
       {error ? (
-        <div className="p-8 text-center text-sm text-destructive">{error}</div>
+        <div className="p-8 text-center text-sm font-medium text-destructive">
+          {error}
+        </div>
       ) : (
         <>
           <div className="w-full overflow-x-auto">
             <Table>
-              <TableHeader className="bg-slate-50/30">
+              <TableHeader className="border-b border-slate-200 bg-slate-100/80">
                 <TableRow>
-                  <TableHead className="pl-6 py-4 font-semibold text-slate-900">
+                  <TableHead className="py-3.5 pl-4 text-xs font-bold uppercase tracking-wider text-slate-700 sm:pl-6">
                     Member
                   </TableHead>
-                  <TableHead className="hidden md:table-cell font-semibold text-slate-900">
+                  <TableHead className="hidden text-xs font-bold uppercase tracking-wider text-slate-700 md:table-cell">
                     ID Reference
                   </TableHead>
-                  <TableHead className="text-right pr-6 font-semibold text-slate-900">
+                  <TableHead className="pr-4 text-right text-xs font-bold uppercase tracking-wider text-slate-700 sm:pr-6">
                     Manage
                   </TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <TableBody className="divide-y divide-slate-200">
                 {admins.map((admin) => (
                   <TableRow
                     key={admin._id}
-                    className="group hover:bg-slate-50/50 transition-colors"
+                    className="group transition-colors hover:bg-slate-50"
                   >
-                    <TableCell className="pl-6 py-4">
-                      <div className="flex items-center gap-4 min-w-0">
-                        <Avatar className="h-10 w-10 shrink-0 border shadow-sm group-hover:scale-105 transition-transform">
+                    <TableCell className="py-4 pl-4 sm:pl-6">
+                      <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                        <Avatar className="h-10 w-10 shrink-0 border border-slate-200 shadow-2xs transition-transform group-hover:scale-105">
                           <AvatarImage
                             className="object-cover object-top"
                             src={admin.image}
                             alt={admin.name}
                           />
-                          <AvatarFallback className="bg-slate-200 text-slate-600 font-bold">
+                          <AvatarFallback className="bg-slate-200 font-bold text-slate-700">
                             {admin.name.substring(0, 2).toUpperCase()}
                           </AvatarFallback>
                         </Avatar>
-                        <div className="flex flex-col min-w-0">
-                          <span className="font-bold text-slate-800 truncate">
+                        <div className="flex min-w-0 flex-col">
+                          <span className="max-w-[160px] truncate font-bold text-slate-900 sm:max-w-none">
                             {admin.name}
                           </span>
                         </div>
                       </div>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
-                      <code className="text-[10px] bg-slate-100 px-2 py-1 rounded text-slate-500 uppercase">
+                      <code className="rounded-md border border-slate-200 bg-slate-100 px-2 py-1 text-[11px] font-semibold uppercase text-slate-700">
                         {admin._id.slice(-8)}
                       </code>
                     </TableCell>
-                    <TableCell className="text-right pr-6">
+                    <TableCell className="pr-4 text-right sm:pr-6">
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="text-slate-400 hover:text-red-600 hover:bg-red-50 transition-all rounded-full cursor-pointer"
+                            className="cursor-pointer rounded-full text-slate-500 transition-all hover:bg-red-50 hover:text-red-600"
                             disabled={deletingId === admin._id}
                           >
                             {deletingId === admin._id ? (
@@ -174,12 +170,12 @@ export default function DisplayAdmin() {
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter className="gap-2 sm:gap-0 md:gap-2">
-                            <AlertDialogCancel className="rounded-xl cursor-pointer">
+                            <AlertDialogCancel className="cursor-pointer rounded-xl">
                               Keep Member
                             </AlertDialogCancel>
                             <AlertDialogAction
                               onClick={() => handleDelete(admin._id)}
-                              className="bg-red-600 hover:bg-red-700 rounded-xl cursor-pointer"
+                              className="cursor-pointer rounded-xl bg-red-600 hover:bg-red-700"
                             >
                               Revoke Access
                             </AlertDialogAction>
@@ -194,7 +190,7 @@ export default function DisplayAdmin() {
           </div>
 
           {admins.length === 0 && (
-            <div className="p-20 text-center">
+            <div className="px-6 py-14 text-center sm:p-20">
               <div className="inline-flex p-4 bg-slate-100 rounded-full mb-4">
                 <Users className="w-8 h-8 text-slate-300" />
               </div>
